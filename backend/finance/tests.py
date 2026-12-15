@@ -856,3 +856,67 @@ class BillStudentTests(APITestCase):
         # Student should now be auto-billed for the active term's fee_type
         self.assertTrue(StudentFee.objects.filter(student=new_student, fee_type=self.fee_type, term=self.term).exists())
 
+
+class PaystackWebhookTests(APITestCase):
+    def setUp(self):
+        from academics.models import AcademicYear, Term, ClassLevel
+        self.year = AcademicYear.objects.create(name="2026/2027", start_date="2026-09-01", end_date="2027-07-20", is_current=True)
+        self.term = Term.objects.create(academic_year=self.year, name="1st Term", start_date="2026-09-01", end_date="2026-12-15", is_current=True)
+        self.level = ClassLevel.objects.create(name="Primary 4", numeric_level=4)
+        self.fee_type = FeeType.objects.create(name="Tuition", amount=Decimal("25000.00"), level=self.level)
+        self.student = User.objects.create_user(email="wh_stud@test.com", username="wh_stud", role="student", password="password")
+        self.student_fee = StudentFee.objects.create(student=self.student, fee_type=self.fee_type, term=self.term)
+        self.webhook_url = reverse('paystack-webhook')
+
+    def test_webhook_rejects_invalid_signature(self):
+        with self.settings(PAYSTACK_SECRET_KEY='sk_test_webhook_secret'):
+            res = self.client.post(
+                self.webhook_url,
+                data='{"event":"charge.success"}',
+                content_type='application/json',
+                HTTP_X_PAYSTACK_SIGNATURE='invalid-sig',
+            )
+            self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_webhook_records_charge_success_idempotently(self):
+        import hashlib
+        import hmac
+        import json
+
+        secret = 'sk_test_webhook_secret'
+        payload = json.dumps({
+            'event': 'charge.success',
+            'data': {
+                'status': 'success',
+                'reference': 'PSK-WEBHOOK-001',
+                'amount': 2500000,
+                'metadata': {'student_fee_id': str(self.student_fee.id)},
+            },
+        }).encode('utf-8')
+        sig = hmac.new(secret.encode('utf-8'), payload, hashlib.sha512).hexdigest()
+
+        with self.settings(PAYSTACK_SECRET_KEY=secret):
+            res1 = self.client.post(
+                self.webhook_url,
+                data=payload,
+                content_type='application/json',
+                HTTP_X_PAYSTACK_SIGNATURE=sig,
+            )
+            self.assertEqual(res1.status_code, status.HTTP_200_OK)
+            self.assertEqual(res1.data['status'], 'recorded')
+            self.assertEqual(PaymentRecord.objects.filter(transaction_id='PSK-WEBHOOK-001').count(), 1)
+            payment = PaymentRecord.objects.get(transaction_id='PSK-WEBHOOK-001')
+            self.assertEqual(payment.amount, Decimal('25000.00'))
+            self.assertFalse(payment.is_confirmed)
+
+            # Second webhook delivery must be idempotent
+            res2 = self.client.post(
+                self.webhook_url,
+                data=payload,
+                content_type='application/json',
+                HTTP_X_PAYSTACK_SIGNATURE=sig,
+            )
+            self.assertEqual(res2.status_code, status.HTTP_200_OK)
+            self.assertEqual(res2.data['status'], 'already_processed')
+            self.assertEqual(PaymentRecord.objects.filter(transaction_id='PSK-WEBHOOK-001').count(), 1)
+

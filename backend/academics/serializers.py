@@ -136,9 +136,9 @@ class ReportCardSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         request = self.context.get('request')
-        if request and request.user:
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
             user = request.user
-            if user.role == 'teacher':
+            if getattr(user, 'role', None) == 'teacher':
                 if self.instance:
                     if 'admin_remarks' in attrs and attrs['admin_remarks'] != self.instance.admin_remarks:
                         raise serializers.ValidationError({'admin_remarks': 'Teachers cannot modify admin remarks.'})
@@ -204,10 +204,10 @@ class LessonMaterialSerializer(serializers.ModelSerializer):
 
     def validate_status(self, value):
         request = self.context.get('request')
-        if request and hasattr(request, 'user'):
+        if request and hasattr(request, 'user') and getattr(request.user, 'is_authenticated', False):
             user = request.user
             # Teachers can only set draft or submitted
-            if user.role == 'teacher' and value in ('approved', 'rejected'):
+            if getattr(user, 'role', None) == 'teacher' and value in ('approved', 'rejected'):
                 raise serializers.ValidationError(
                     "Teachers cannot approve or reject materials."
                 )

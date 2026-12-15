@@ -1,22 +1,24 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    GraduationCap, UserCheck, Users, UserPlus, BookOpen, RefreshCw,
+    GraduationCap, UserCheck, UserPlus, BookOpen, RefreshCw,
     X, CheckCircle, ClipboardCheck, AlertTriangle, CreditCard,
-    Activity, TrendingDown, Clock, Calendar, Bell, ChevronRight,
+    Activity, Calendar, ChevronRight,
     CheckSquare, AlertCircle, School, UserCircle,
 } from 'lucide-react';
 import { api, endpoints } from '../../utils/api';
 import { useDialog } from '../../context/DialogContext';
 import type { DashboardStats } from '../../types';
 import RecentNotifications from '../../components/RecentNotifications';
+import { AnimatedNumber, CollapsibleBand } from '../../components/ui/LayoutPrimitives';
+import { usePersistedSet } from '../../hooks/usePersistedSet';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Helper sub-components
 // ──────────────────────────────────────────────────────────────────────────────
 
 const Skeleton = ({ className }: { className?: string }) => (
-    <div className={`bg-white/[0.05] rounded animate-pulse ${className}`} />
+    <div className={`bg-muted rounded animate-pulse ${className}`} />
 );
 
 function TermBanner({ term }: { term: DashboardStats['current_term'] }) {
@@ -29,25 +31,24 @@ function TermBanner({ term }: { term: DashboardStats['current_term'] }) {
     const pct = Math.min(100, Math.round((elapsed / total) * 100));
 
     return (
-        <div className="rounded-2xl border border-sky-500/20 px-5 py-3.5 flex flex-wrap items-center gap-4 justify-between"
-            style={{ background: 'linear-gradient(135deg, rgba(14,30,50,0.9) 0%, rgba(10,22,40,0.9) 100%)' }}>
+        <div className="rounded-2xl bg-card border border-primary/25 px-5 py-3.5 flex flex-wrap items-center gap-4 justify-between shadow-sm">
             <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400">
+                <div className="w-9 h-9 rounded-xl bg-primary/12 border border-primary/25 flex items-center justify-center text-primary shrink-0">
                     <Calendar size={16} />
                 </div>
                 <div>
-                    <p className="text-sky-400 font-bold text-sm">{term.name} &nbsp;·&nbsp; {term.academic_year}</p>
-                    <p className="text-slate-500 text-xs mt-0.5">
+                    <p className="text-primary font-bold text-sm">{term.name} &nbsp;·&nbsp; {term.academic_year}</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">
                         {start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} –{' '}
                         {end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </p>
                 </div>
             </div>
             <div className="flex items-center gap-3 flex-1 min-w-[180px] max-w-xs">
-                <div className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden">
-                    <div className="h-full bg-sky-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${pct}%` }} />
                 </div>
-                <span className="text-sky-400 text-xs font-bold shrink-0">{pct}%</span>
+                <span className="text-primary text-xs font-bold tabular-nums shrink-0">{pct}%</span>
             </div>
         </div>
     );
@@ -67,16 +68,15 @@ interface SummaryCardProps {
 
 function SummaryCard({ label, value, icon, iconBg, iconColor, subtext, to, alert, loading }: SummaryCardProps) {
     const inner = (
-        <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-all duration-200 hover:border-white/15 relative ${alert ? 'border-amber-500/30 hover:border-amber-500/50' : 'border-white/5'}`}
-            style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className={`group rounded-2xl bg-card border p-5 flex flex-col gap-3 hover-lift shadow-sm relative ${alert ? 'border-warning/40 hover:border-warning/60' : 'border-border hover:border-primary/40'}`}>
             {/* Status indicator */}
-            <div className="absolute left-3 top-3 w-2 h-2 rounded-full" style={{ background: alert ? '#f59e0b' : '#10b981' }} />
+            <div className="absolute left-3 top-3 w-2 h-2 rounded-full animate-pulse" style={{ background: alert ? '#f59e0b' : '#10b981' }} />
             <div className="flex items-center justify-between">
-                <div className={`w-10 h-10 rounded-xl ${iconBg} border border-white/5 flex items-center justify-center ${iconColor}`}>
+                <div className={`w-10 h-10 rounded-xl ${iconBg} border border-border flex items-center justify-center ${iconColor} transition-transform duration-200 group-hover:scale-105`}>
                     {icon}
                 </div>
-                {alert && <AlertCircle size={14} className="text-amber-400" />}
-                {to && !alert && <ChevronRight size={14} className="text-slate-600" />}
+                {alert && <AlertCircle size={14} className="text-warning" />}
+                {to && !alert && <ChevronRight size={14} className="text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5" />}
             </div>
             <div>
                 {loading ? (
@@ -86,13 +86,15 @@ function SummaryCard({ label, value, icon, iconBg, iconColor, subtext, to, alert
                     </>
                 ) : (
                     <>
-                        <p className="text-2xl font-black text-white">{value}</p>
-                        <p className="text-slate-500 text-xs mt-0.5 font-medium">{label}</p>
-                        {subtext && <p className={`text-xs mt-1 font-semibold ${alert ? 'text-amber-400' : 'text-slate-500'}`}>{subtext}</p>}
+                        <p className="text-2xl font-extrabold text-foreground tabular-nums">
+                            {typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
+                        </p>
+                        <p className="text-muted-foreground text-xs mt-0.5 font-medium">{label}</p>
+                        {subtext && <p className={`hidden sm:block text-xs mt-1 font-semibold ${alert ? 'text-warning' : 'text-muted-foreground'}`}>{subtext}</p>}
                         {/* Quick action */}
                         {!loading && to && (
                             <div className="mt-3">
-                                <span className="text-sky-400 text-xs font-semibold hover:text-sky-300 inline-flex items-center gap-1">Take Action &rarr;</span>
+                                <span className="text-primary text-xs font-semibold inline-flex items-center gap-1">Take Action &rarr;</span>
                             </div>
                         )}
                     </>
@@ -100,7 +102,7 @@ function SummaryCard({ label, value, icon, iconBg, iconColor, subtext, to, alert
             </div>
         </div>
     );
-    if (to) return <Link to={to} className="block hover:scale-[1.01] active:scale-[0.99] transition-transform">{inner}</Link>;
+    if (to) return <Link to={to} className="block btn-press">{inner}</Link>;
     return inner;
 }
 
@@ -114,21 +116,21 @@ function AttendanceWidget({ attendance, loading }: { attendance: DashboardStats[
         { label: 'Late', val: late, color: '#f59e0b', bg: 'bg-amber-500' },
     ];
     return (
-        <div className="rounded-2xl border border-white/5 p-5 flex flex-col gap-4" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className="rounded-2xl bg-card border border-border p-5 flex flex-col gap-4 shadow-sm">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-white font-bold text-sm">Today's Attendance</h3>
-                    <p className="text-slate-500 text-xs mt-0.5">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                    <h3 className="text-foreground font-bold text-sm">Today's Attendance</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
                 </div>
-                <div className="text-right">
-                    <p className="text-2xl font-black text-emerald-400">{loading ? '—' : `${rate}%`}</p>
-                    <p className="text-slate-500 text-[10px]">Attendance Rate</p>
+                <div className="text-end">
+                    <p className="text-2xl font-black text-success tabular-nums">{loading ? '—' : `${rate}%`}</p>
+                    <p className="text-muted-foreground text-[10px]">Attendance Rate</p>
                 </div>
             </div>
             {loading ? (
                 <Skeleton className="h-2 w-full rounded-full" />
             ) : (
-                <div className="h-2 rounded-full bg-white/5 overflow-hidden flex">
+                <div className="h-2 rounded-full bg-muted overflow-hidden flex">
                     {total > 0 && bars.map(b => (
                         <div key={b.label} className="h-full transition-all" style={{ width: `${(b.val / total) * 100}%`, background: b.color }} />
                     ))}
@@ -136,18 +138,20 @@ function AttendanceWidget({ attendance, loading }: { attendance: DashboardStats[
             )}
             <div className="grid grid-cols-3 gap-2">
                 {bars.map(b => (
-                    <div key={b.label} className="bg-white/[0.03] rounded-xl p-3 text-center border border-white/5">
+                    <div key={b.label} className="bg-background rounded-xl p-3 text-center border border-border">
                         {loading ? <Skeleton className="h-5 w-10 mx-auto mb-1" /> : (
-                            <p className="text-lg font-black" style={{ color: b.color }}>{b.val}</p>
+                            <p className="text-lg font-extrabold tabular-nums" style={{ color: b.color }}>
+                                <AnimatedNumber value={b.val} />
+                            </p>
                         )}
-                        <p className="text-slate-500 text-[10px] font-medium">{b.label}</p>
+                        <p className="text-muted-foreground text-[11px] font-medium">{b.label}</p>
                     </div>
                 ))}
             </div>
-            <div className="flex items-center gap-2 text-xs text-slate-500 border-t border-white/5 pt-3">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground border-t border-border pt-3">
                 <ClipboardCheck size={12} />
-                <span>{loading ? '—' : classes_submitted} class(es) submitted attendance today</span>
-                <Link to="/attendance" className="ml-auto text-sky-400 hover:text-sky-300 font-semibold flex items-center gap-1">
+                <span className="tabular-nums">{loading ? '—' : classes_submitted} class(es) submitted attendance today</span>
+                <Link to="/attendance" className="ml-auto text-primary hover:underline font-semibold flex items-center gap-1">
                     View All <ChevronRight size={12} />
                 </Link>
             </div>
@@ -159,48 +163,52 @@ function FinanceWidget({ finance, loading }: { finance: DashboardStats['finance'
     if (!finance) return null;
     const { outstanding_fees_count, collected_today, fee_defaulters } = finance;
     return (
-        <div className="rounded-2xl border border-white/5 p-5 flex flex-col gap-4" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className="rounded-2xl bg-card border border-border p-5 flex flex-col gap-4 shadow-sm">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-white font-bold text-sm">Fee Collection</h3>
-                    <p className="text-slate-500 text-xs mt-0.5">Outstanding & Today's Collections</p>
+                    <h3 className="text-foreground font-bold text-sm">Fee Collection</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">Outstanding & Today's Collections</p>
                 </div>
-                <Link to="/finance" className="text-sky-400 text-xs hover:text-sky-300 font-semibold flex items-center gap-1">
-                    View All <ChevronRight size={12} />
+                <Link to="/finance" className="text-primary text-xs hover:underline font-semibold flex items-center gap-1">
+                    Open Ledger <ChevronRight size={12} />
                 </Link>
             </div>
             <div className="grid grid-cols-2 gap-3">
-                <div className="bg-white/[0.03] border border-white/5 rounded-xl p-3 text-center">
+                <div className="bg-background border border-border rounded-xl p-3 text-center">
                     {loading ? <Skeleton className="h-6 w-16 mx-auto mb-1" /> : (
-                        <p className="text-xl font-black text-red-400">{outstanding_fees_count}</p>
+                        <p className="text-xl font-extrabold text-destructive tabular-nums">
+                            <AnimatedNumber value={outstanding_fees_count} />
+                        </p>
                     )}
-                    <p className="text-slate-500 text-[10px] font-medium">Outstanding Fees</p>
+                    <p className="text-muted-foreground text-[11px] font-medium">Outstanding Fees</p>
                 </div>
-                <div className="bg-white/[0.03] border border-white/5 rounded-xl p-3 text-center">
+                <div className="bg-background border border-border rounded-xl p-3 text-center">
                     {loading ? <Skeleton className="h-6 w-16 mx-auto mb-1" /> : (
-                        <p className="text-xl font-black text-emerald-400">₦{collected_today.toLocaleString()}</p>
+                        <p className="text-xl font-extrabold text-success tabular-nums">
+                            <AnimatedNumber value={collected_today} prefix="₦" />
+                        </p>
                     )}
-                    <p className="text-slate-500 text-[10px] font-medium">Collected Today</p>
+                    <p className="text-muted-foreground text-[11px] font-medium">Collected Today</p>
                 </div>
             </div>
             {fee_defaulters.length > 0 && (
                 <div>
-                    <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest mb-2">Fee Defaulters</p>
+                    <p className="text-[11px] font-bold text-destructive uppercase tracking-wider mb-2">Fee Defaulters</p>
                     <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                         {fee_defaulters.map((d, i) => (
-                            <div key={i} className="flex items-center justify-between bg-red-500/5 border border-red-500/10 rounded-xl px-3 py-2">
+                            <div key={i} className="flex items-center justify-between bg-destructive/5 border border-destructive/15 rounded-xl px-3 py-2">
                                 <div>
-                                    <p className="text-white text-xs font-semibold">{d.name}</p>
-                                    <p className="text-slate-500 text-[10px]">{d.class_name} · {d.fee_type}</p>
+                                    <p className="text-foreground text-xs font-semibold">{d.name}</p>
+                                    <p className="text-muted-foreground text-[11px]">{d.class_name} · {d.fee_type}</p>
                                 </div>
-                                <span className="text-red-400 text-xs font-bold">₦{d.balance.toLocaleString()}</span>
+                                <span className="text-destructive text-xs font-bold tabular-nums">₦{d.balance.toLocaleString()}</span>
                             </div>
                         ))}
                     </div>
                 </div>
             )}
             {!loading && fee_defaulters.length === 0 && (
-                <div className="flex items-center gap-2 text-emerald-400 text-xs bg-emerald-500/5 border border-emerald-500/10 rounded-xl px-3 py-2.5">
+                <div className="flex items-center gap-2 text-success text-xs bg-success/10 border border-success/20 rounded-xl px-3 py-2.5">
                     <CheckSquare size={14} />
                     <span className="font-semibold">No outstanding fee defaulters today</span>
                 </div>
@@ -211,13 +219,13 @@ function FinanceWidget({ finance, loading }: { finance: DashboardStats['finance'
 
 function ClassesWidget({ classes, loading }: { classes: DashboardStats['classes_overview']; loading: boolean }) {
     return (
-        <div className="rounded-2xl border border-white/5 p-5 flex flex-col gap-4" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className="rounded-2xl bg-card border border-border p-5 flex flex-col gap-4 shadow-sm">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-white font-bold text-sm">Class Overview</h3>
-                    <p className="text-slate-500 text-xs mt-0.5">Active classes & pupil distribution</p>
+                    <h3 className="text-foreground font-bold text-sm">Class Overview</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">Active classes & pupil distribution</p>
                 </div>
-                <Link to="/academics" className="text-sky-400 text-xs hover:text-sky-300 font-semibold flex items-center gap-1">
+                <Link to="/academics" className="text-primary text-xs hover:underline font-semibold flex items-center gap-1">
                     Manage <ChevronRight size={12} />
                 </Link>
             </div>
@@ -226,26 +234,26 @@ function ClassesWidget({ classes, loading }: { classes: DashboardStats['classes_
                     {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full rounded-xl" />)}
                 </div>
             ) : classes.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-slate-600">
+                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
                     <School size={28} className="mb-2 opacity-40" />
                     <p className="text-xs">No classes configured yet</p>
                 </div>
             ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                     {classes.map(cls => (
-                        <div key={cls.id} className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-colors">
+                        <div key={cls.id} className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-background border border-border hover:border-primary/30 transition-colors">
                             <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/15 flex items-center justify-center text-sky-400 text-xs font-black">
+                                <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary text-xs font-extrabold">
                                     {cls.name.slice(0, 2)}
                                 </div>
                                 <div>
-                                    <p className="text-white text-xs font-semibold">{cls.name}</p>
-                                    <p className="text-slate-500 text-[10px]">{cls.teacher_name || 'No class teacher'}</p>
+                                    <p className="text-foreground text-xs font-semibold">{cls.name}</p>
+                                    <p className="text-muted-foreground text-[11px]">{cls.teacher_name || 'No class teacher'}</p>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-white text-sm font-black">{cls.pupil_count}</p>
-                                <p className="text-slate-600 text-[10px]">Pupils</p>
+                                <p className="text-foreground text-sm font-extrabold tabular-nums">{cls.pupil_count}</p>
+                                <p className="text-muted-foreground text-[10px]">Pupils</p>
                             </div>
                         </div>
                     ))}
@@ -255,16 +263,15 @@ function ClassesWidget({ classes, loading }: { classes: DashboardStats['classes_
     );
 }
 
-function AttendanceMonitor({ classes, attendance, loading }: { classes: DashboardStats['classes_overview']; attendance: DashboardStats['attendance_today'] | undefined; loading: boolean }) {
-    // Expect each `cls` to optionally include `attendance_submitted: boolean`
+function AttendanceMonitor({ classes, attendance: _attendance, loading }: { classes: DashboardStats['classes_overview']; attendance: DashboardStats['attendance_today'] | undefined; loading: boolean }) {
     return (
-        <div className="rounded-2xl border border-white/5 p-5" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-sm">
             <div className="flex items-center justify-between mb-3">
                 <div>
-                    <h3 className="text-white font-bold text-sm">Attendance Monitor</h3>
-                    <p className="text-slate-500 text-xs mt-0.5">Quick class submission status</p>
+                    <h3 className="text-foreground font-bold text-sm">Attendance Monitor</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">Quick class submission status</p>
                 </div>
-                <div className="text-slate-500 text-xs">Today · {new Date().toLocaleDateString('en-GB')}</div>
+                <div className="text-muted-foreground text-xs tabular-nums">Today · {new Date().toLocaleDateString('en-GB')}</div>
             </div>
             {loading ? (
                 <div className="space-y-2">
@@ -276,15 +283,15 @@ function AttendanceMonitor({ classes, attendance, loading }: { classes: Dashboar
                         const submitted = (cls as any).attendance_submitted;
                         const status = submitted === true ? 'submitted' : submitted === false ? 'pending' : 'unknown';
                         return (
-                            <div key={cls.id} className={`p-3 rounded-xl border ${status === 'submitted' ? 'border-emerald-500/20 bg-emerald-500/5' : status === 'pending' ? 'border-amber-500/20 bg-amber-500/5' : 'border-white/5 bg-white/[0.02]'} flex items-center justify-between`}>
+                            <div key={cls.id} className={`p-3 rounded-xl border ${status === 'submitted' ? 'border-success/25 bg-success/5' : status === 'pending' ? 'border-warning/25 bg-warning/5' : 'border-border bg-background'} flex items-center justify-between`}>
                                 <div>
-                                    <p className="text-white text-sm font-semibold">{cls.name}</p>
-                                    <p className="text-slate-500 text-xs">{cls.pupil_count} Pupils</p>
+                                    <p className="text-foreground text-sm font-semibold">{cls.name}</p>
+                                    <p className="text-muted-foreground text-xs tabular-nums">{cls.pupil_count} Pupils</p>
                                 </div>
                                 <div className="text-right">
-                                    {status === 'submitted' && <span className="text-emerald-400 text-sm font-bold">✓ Submitted</span>}
-                                    {status === 'pending' && <span className="text-amber-400 text-sm font-bold">⚠ Pending</span>}
-                                    {status === 'unknown' && <span className="text-slate-500 text-sm">—</span>}
+                                    {status === 'submitted' && <span className="text-success text-xs font-bold">Submitted</span>}
+                                    {status === 'pending' && <span className="text-warning text-xs font-bold">Pending</span>}
+                                    {status === 'unknown' && <span className="text-muted-foreground text-xs">—</span>}
                                 </div>
                             </div>
                         );
@@ -297,17 +304,25 @@ function AttendanceMonitor({ classes, attendance, loading }: { classes: Dashboar
 
 function QuickActions() {
     const actions = [
-        { label: 'Register Pupil', to: '/students' },
+        { label: 'Register Pupil', to: '/students', primary: true },
         { label: 'Add Teacher', to: '/teachers' },
-        { label: 'Create Class', to: '/classes' },
-        { label: 'Record Payment', to: '/finance/record' },
-        { label: 'Publish Results', to: '/academics/results' },
-        { label: 'Send Notice', to: '/notifications' },
+        { label: 'Manage Classes', to: '/classes' },
+        { label: 'Record Payment', to: '/finance' },
+        { label: 'Publish Term Results', to: '/reports' },
+        { label: 'Send School Notice', to: '/notifications' },
     ];
     return (
-        <div className="rounded-2xl border border-white/5 p-4 flex gap-3 flex-wrap" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className="rounded-2xl bg-card border border-border p-4 flex gap-2.5 flex-wrap shadow-sm">
             {actions.map(a => (
-                <Link key={a.to} to={a.to} className="px-4 py-3 bg-white/5 border border-white/10 text-slate-300 rounded-lg font-semibold hover:bg-white/10 transition-all flex items-center gap-2">
+                <Link
+                    key={a.to}
+                    to={a.to}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                        a.primary
+                            ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm shadow-primary/20'
+                            : 'bg-background border border-border text-foreground hover:border-primary/40 hover:bg-muted/60'
+                    }`}
+                >
                     {a.label}
                 </Link>
             ))}
@@ -317,46 +332,46 @@ function QuickActions() {
 
 function ActivityFeed({ items, loading }: { items: DashboardStats['activity_feed']; loading: boolean }) {
     const colorMap: Record<string, string> = {
-        emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20',
-        amber: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
-        sky: 'bg-sky-500/15 text-sky-400 border-sky-500/20',
-        red: 'bg-red-500/15 text-red-400 border-red-500/20',
+        emerald: 'border-success/20 bg-success/5',
+        amber: 'border-warning/20 bg-warning/5',
+        sky: 'border-primary/20 bg-primary/5',
+        red: 'border-destructive/20 bg-destructive/5',
     };
     const dotMap: Record<string, string> = {
-        emerald: 'bg-emerald-400',
-        amber: 'bg-amber-400',
-        sky: 'bg-sky-400',
-        red: 'bg-red-400',
+        emerald: 'bg-success',
+        amber: 'bg-warning',
+        sky: 'bg-primary',
+        red: 'bg-destructive',
     };
     return (
-        <div className="rounded-2xl border border-white/5 p-5 flex flex-col gap-4" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <div className="rounded-2xl bg-card border border-border p-5 flex flex-col gap-4 shadow-sm">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-white font-bold text-sm">School Activity</h3>
-                    <p className="text-slate-500 text-xs mt-0.5">Recent events & enrollment requests</p>
+                    <h3 className="text-foreground font-bold text-sm">School Activity</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">Recent events & enrollment requests</p>
                 </div>
-                <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
             </div>
             {loading ? (
                 <div className="space-y-3">
                     {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}
                 </div>
             ) : items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-slate-600">
+                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
                     <Activity size={28} className="mb-2 opacity-40" />
                     <p className="text-xs">No recent activity</p>
                 </div>
             ) : (
                 <div className="space-y-2">
                     {items.map((item, i) => (
-                        <div key={i} className={`flex items-start gap-3 px-3 py-2.5 rounded-xl bg-white/[0.02] border ${colorMap[item.color] || colorMap.sky}`}>
+                        <div key={i} className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border ${colorMap[item.color] || colorMap.sky}`}>
                             <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotMap[item.color] || dotMap.sky}`} />
                             <div className="flex-1 min-w-0">
-                                <p className="text-white text-xs font-semibold truncate">{item.title}</p>
-                                <p className="text-slate-500 text-[10px] mt-0.5">{item.subtitle}</p>
+                                <p className="text-foreground text-xs font-semibold truncate">{item.title}</p>
+                                <p className="text-muted-foreground text-[11px] mt-0.5">{item.subtitle}</p>
                             </div>
                             {item.time && (
-                                <span className="text-slate-600 text-[10px] shrink-0 mt-0.5">
+                                <span className="text-muted-foreground text-[10px] shrink-0 mt-0.5 tabular-nums">
                                     {new Date(item.time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                                 </span>
                             )}
@@ -390,47 +405,47 @@ function EnrollmentTable({
     if (loading || pending.length === 0) return null;
 
     return (
-        <div className="rounded-2xl border border-amber-500/30 overflow-hidden shadow-xl" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-amber-500/20 bg-amber-500/5">
+        <div className="rounded-2xl bg-card border border-warning/35 overflow-hidden shadow-sm">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-warning/20 bg-warning/10">
                 <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                    <h3 className="text-amber-400 font-bold text-sm">⚠ Action Required: Pending Enrollment Requests</h3>
+                    <div className="w-2 h-2 rounded-full bg-warning animate-pulse" />
+                    <h3 className="text-foreground font-bold text-sm">Action Required: Pending Enrollment Requests</h3>
                 </div>
-                <span className="text-xs font-bold bg-amber-500/20 text-amber-400 px-2.5 py-1 rounded-full">{pending.length} Pending</span>
+                <span className="text-xs font-bold bg-warning/20 text-warning px-2.5 py-1 rounded-full tabular-nums">{pending.length} Pending</span>
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                     <thead>
-                        <tr className="border-b border-amber-500/10">
-                            <th className="text-left px-5 py-3 text-amber-500/60 text-[10px] font-bold uppercase tracking-widest">Parent Name</th>
-                            <th className="text-left px-5 py-3 text-amber-500/60 text-[10px] font-bold uppercase tracking-widest">Pupils Count</th>
-                            <th className="text-left px-5 py-3 text-amber-500/60 text-[10px] font-bold uppercase tracking-widest">Submitted</th>
-                            <th className="text-right px-5 py-3 text-amber-500/60 text-[10px] font-bold uppercase tracking-widest">Actions</th>
+                        <tr className="border-b border-border bg-muted/40">
+                            <th className="text-left px-5 py-3 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">Parent Name</th>
+                            <th className="text-left px-5 py-3 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">Pupils</th>
+                            <th className="text-left px-5 py-3 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">Submitted</th>
+                            <th className="text-right px-5 py-3 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {pending.map((req) => (
-                            <tr key={req.id} className="border-b border-amber-500/5 hover:bg-amber-500/5 transition-colors">
-                                <td className="px-5 py-4">
-                                    <p className="text-amber-100 text-sm font-bold">{req.parent_first_name} {req.parent_last_name}</p>
-                                    <p className="text-amber-500/60 text-xs font-mono mt-0.5">{req.parent_email}</p>
+                            <tr key={req.id} className="border-b border-border/60 hover:bg-muted/40 transition-colors">
+                                <td className="px-5 py-3.5">
+                                    <p className="text-foreground text-sm font-semibold">{req.parent_first_name} {req.parent_last_name}</p>
+                                    <p className="text-muted-foreground text-xs font-mono mt-0.5">{req.parent_email}</p>
                                 </td>
-                                <td className="px-5 py-4 text-amber-200/80 text-sm font-semibold">
+                                <td className="px-5 py-3.5 text-foreground text-sm font-medium tabular-nums">
                                     {req.students_data?.length || 0} Pupil(s)
                                 </td>
-                                <td className="px-5 py-4 text-amber-500/60 text-xs">
+                                <td className="px-5 py-3.5 text-muted-foreground text-xs tabular-nums">
                                     {new Date(req.created_at).toLocaleDateString()}
                                 </td>
-                                <td className="px-5 py-4 text-right">
+                                <td className="px-5 py-3.5 text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                        <button onClick={() => onViewDetails(req)} className="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-lg transition-all border border-white/5">
-                                            View Details
+                                        <button onClick={() => onViewDetails(req)} className="px-3 py-1.5 bg-background hover:bg-muted text-foreground text-xs font-semibold rounded-lg transition-all border border-border">
+                                            Review
                                         </button>
-                                        <button onClick={() => onDeny(req.id)} className="px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-bold rounded-lg transition-all">
-                                            Deny
+                                        <button onClick={() => onDeny(req.id)} className="px-3 py-1.5 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-semibold rounded-lg transition-all">
+                                            Decline
                                         </button>
-                                        <button onClick={() => onApprove(req.id)} className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-emerald-950 text-xs font-black rounded-lg transition-all shadow-lg shadow-emerald-500/20">
-                                            Verify & Enroll
+                                        <button onClick={() => onApprove(req.id)} className="px-3.5 py-1.5 bg-success hover:bg-success/90 text-success-foreground text-xs font-bold rounded-lg transition-all shadow-sm">
+                                            Approve Enrollment
                                         </button>
                                     </div>
                                 </td>
@@ -518,6 +533,7 @@ export default function AdminDashboard() {
 
     useEffect(() => { fetchData(); }, [fetchData]);
 
+    const collapsedBands = usePersistedSet('skulify_admin_collapsed_bands');
     const pendingEnrollments = enrollments.filter(e => e.status === 'pending').length;
     const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -582,22 +598,26 @@ export default function AdminDashboard() {
     return (
         <div className="space-y-6 max-w-screen-xl">
             {/* Header */}
-            <div className="flex items-start justify-between">
+            <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <div className="flex items-center gap-2 mb-1">
-                        <h2 className="text-white text-2xl font-black" style={{ fontFamily: "'DM Serif Display', serif" }}>
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <h2 className="font-display text-foreground text-2xl font-black tracking-tight">
                             Operations Center
                         </h2>
                         {pendingEnrollments > 0 && (
-                            <span className="text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-xs font-bold bg-warning/15 text-warning border border-warning/30 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 tabular-nums">
                                 <AlertTriangle size={10} /> {pendingEnrollments} Pending
                             </span>
                         )}
                     </div>
-                    <p className="text-slate-500 text-sm">{today}</p>
+                    <p className="text-muted-foreground text-sm">{today}</p>
                 </div>
-                <button onClick={handleRefresh} disabled={refreshing}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all text-sm disabled:opacity-50">
+                <button
+                    type="button"
+                    onClick={handleRefresh}
+                    disabled={refreshing}
+                    className="btn-press flex items-center gap-2 px-4 py-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all text-sm font-medium disabled:opacity-50 shadow-sm"
+                >
                     <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> Refresh
                 </button>
             </div>
@@ -614,42 +634,81 @@ export default function AdminDashboard() {
             {/* Quick Actions - visible without scrolling */}
             <QuickActions />
 
-            {/* Section 1: Today's Summary – 6 Cards */}
+            {/* Section 1: Today's Summary – Responsive 2 → 3 → 6 KPI Grid */}
             <div>
                 <div className="flex items-center gap-2 mb-3">
-                    <Activity size={14} className="text-sky-400" />
-                    <p className="text-sky-400 text-xs font-bold uppercase tracking-widest">Today's School Summary</p>
+                    <Activity size={14} className="text-primary" />
+                    <p className="text-primary text-xs font-bold uppercase tracking-widest">Today's School Summary</p>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-                    {summaryCards.map((card) => (
-                        <SummaryCard key={card.label} {...card} loading={loading} />
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+                    {summaryCards.map((card, idx) => (
+                        <div key={card.label} className={`animate-fade-up stagger-${Math.min(idx + 1, 6)}`}>
+                            <SummaryCard {...card} loading={loading} />
+                        </div>
                     ))}
                 </div>
             </div>
 
-            {/* Section 2: Pending Enrollments (action required) */}
-            <EnrollmentTable
-                enrollments={enrollments}
-                loading={loading}
-                onApprove={handleApprove}
-                onDeny={handleDeny}
-                onViewDetails={(req) => { setSelectedEnrollment(req); setIsDetailOpen(true); }}
-            />
+            {/* Responsive 9:3 Split on Desktop (lg:grid-cols-4), Single Column with Collapsible Bands on Mobile */}
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+                {/* Primary Operations Column (9/12 on lg+) */}
+                <div className="lg:col-span-3 space-y-6 min-w-0">
+                    <CollapsibleBand
+                        title="Pending Admissions & Enrolments"
+                        subtitle="Review entrance exams & approve pupils"
+                        collapsed={collapsedBands.has('enrollments')}
+                        onToggle={() => collapsedBands.toggle('enrollments')}
+                    >
+                        <EnrollmentTable
+                            enrollments={enrollments}
+                            loading={loading}
+                            onApprove={handleApprove}
+                            onDeny={handleDeny}
+                            onViewDetails={(req) => { setSelectedEnrollment(req); setIsDetailOpen(true); }}
+                        />
+                    </CollapsibleBand>
 
-            {/* Section 3: Attendance Monitor + Finance side by side (Attendance prioritized) */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                <AttendanceMonitor classes={stats?.classes_overview ?? []} attendance={stats?.attendance_today} loading={loading} />
-                <FinanceWidget finance={stats?.finance} loading={loading} />
+                    <CollapsibleBand
+                        title="Attendance & Finance Monitor"
+                        subtitle="Live roll call & tuition collection"
+                        collapsed={collapsedBands.has('ops')}
+                        onToggle={() => collapsedBands.toggle('ops')}
+                    >
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                            <AttendanceMonitor classes={stats?.classes_overview ?? []} attendance={stats?.attendance_today} loading={loading} />
+                            <FinanceWidget finance={stats?.finance} loading={loading} />
+                        </div>
+                    </CollapsibleBand>
+
+                    <CollapsibleBand
+                        title="Class Overview"
+                        subtitle="Active arms & enrolment capacity"
+                        collapsed={collapsedBands.has('classes')}
+                        onToggle={() => collapsedBands.toggle('classes')}
+                    >
+                        <ClassesWidget classes={stats?.classes_overview ?? []} loading={loading} />
+                    </CollapsibleBand>
+                </div>
+
+                {/* Secondary Sidebar Column (3/12 on lg+) */}
+                <div className="lg:col-span-1 space-y-6 min-w-0">
+                    <CollapsibleBand
+                        title="Activity Feed"
+                        collapsed={collapsedBands.has('activity')}
+                        onToggle={() => collapsedBands.toggle('activity')}
+                    >
+                        <ActivityFeed items={stats?.activity_feed ?? []} loading={loading} />
+                    </CollapsibleBand>
+
+                    <CollapsibleBand
+                        title="Recent Notices"
+                        collapsed={collapsedBands.has('notices')}
+                        onToggle={() => collapsedBands.toggle('notices')}
+                    >
+                        <RecentNotifications />
+                    </CollapsibleBand>
+                </div>
             </div>
-
-            {/* Section 4: Class Overview + Activity Feed */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                <ClassesWidget classes={stats?.classes_overview ?? []} loading={loading} />
-                <ActivityFeed items={stats?.activity_feed ?? []} loading={loading} />
-            </div>
-
-            {/* Section 5: Communications / Notifications */}
-            <RecentNotifications />
 
             {/* Modals */}
             <EnrollmentDetailModal
@@ -734,6 +793,29 @@ function EnrollmentDetailModal({
                         </div>
                     </div>
 
+                    {/* Admission Exam Schedule */}
+                    {(enrollment.exam_date || enrollment.exam_hall) && (
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-widest border-b border-amber-500/10 pb-1.5">Scheduled Admission Enrolment Exam</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-500/5 border border-amber-500/15">
+                                <div>
+                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Exam Date</span>
+                                    <span className="text-white text-sm font-semibold">
+                                        {enrollment.exam_date ? new Date(enrollment.exam_date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Exam Time</span>
+                                    <span className="text-white text-sm font-semibold">{enrollment.exam_time || '09:00 AM'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Exam Hall</span>
+                                    <span className="text-white text-sm font-semibold">{enrollment.exam_hall || '—'}</span>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Pupils Info */}
                     <div className="space-y-4">
                         <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-widest border-b border-emerald-500/10 pb-1.5">Enrolling Pupils ({enrollment.students_data?.length || 0})</h3>
@@ -795,7 +877,13 @@ function ApprovalSuccessModal({
     onClose
 }: {
     isOpen: boolean;
-    data: { parent_email: string; students: { admission_number: string; student_name: string }[] } | null;
+    data: {
+        parent_email: string;
+        temporary_username?: string;
+        temporary_password?: string;
+        login_url?: string;
+        students: { admission_number: string; linking_pin?: string; student_name: string }[];
+    } | null;
     onClose: () => void;
 }) {
     if (!isOpen || !data) return null;
@@ -809,21 +897,38 @@ function ApprovalSuccessModal({
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-white">Enrollment Approved!</h2>
-                        <p className="text-xs text-slate-500 mt-1">Parent account and pupil profiles have been generated.</p>
+                        <p className="text-xs text-slate-500 mt-1">Temporary credentials & login link have been emailed to the parent.</p>
                     </div>
 
                     <div className="text-left space-y-3 bg-white/[0.02] border border-white/5 p-4 rounded-xl">
                         <div>
-                            <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Parent Email (Login ID)</span>
+                            <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Parent Email</span>
                             <span className="text-slate-200 text-sm font-semibold font-mono">{data.parent_email}</span>
                         </div>
+                        {data.temporary_username && (
+                            <div className="grid grid-cols-2 gap-2 border-t border-white/5 pt-2">
+                                <div>
+                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Temp Username</span>
+                                    <span className="text-amber-300 text-xs font-mono font-bold select-all">{data.temporary_username}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Temp Password</span>
+                                    <span className="text-amber-300 text-xs font-mono font-bold select-all">{data.temporary_password}</span>
+                                </div>
+                            </div>
+                        )}
                         <div className="border-t border-white/5 pt-2">
                             <span className="block text-[10px] text-slate-500 uppercase tracking-wider mb-1">Generated Admission Numbers</span>
                             <div className="space-y-1.5 flex flex-col">
                                 {data.students?.map((student, i) => (
                                     <div key={i} className="flex justify-between items-center bg-slate-950/40 px-2.5 py-1.5 rounded-lg border border-white/5">
                                         <span className="text-slate-300 text-xs font-medium">{student.student_name}</span>
-                                        <span className="text-emerald-400 text-xs font-mono font-bold select-all">{student.admission_number}</span>
+                                        <div className="text-right">
+                                            <span className="text-emerald-400 text-xs font-mono font-bold select-all">{student.admission_number}</span>
+                                            {student.linking_pin && (
+                                                <span className="block text-[10px] text-slate-500 font-mono">PIN: {student.linking_pin}</span>
+                                            )}
+                                        </div>
                                     </div>
                                 ))}
                             </div>

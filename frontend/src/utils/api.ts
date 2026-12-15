@@ -108,6 +108,15 @@ export async function apiFetch<T>(
         Object.assign(headers, rest.headers as Record<string, string>);
     }
 
+    // Forward active school tenant slug for multi-tenant isolation in dev/custom flows
+    if (typeof window !== 'undefined') {
+        const urlSlug = new URLSearchParams(window.location.search).get('school');
+        const activeSlug = urlSlug || localStorage.getItem('skulify_school_slug');
+        if (activeSlug && !headers['X-School-Slug']) {
+            headers['X-School-Slug'] = activeSlug;
+        }
+    }
+
     if (!skipAuth) {
         const token = AccessToken.get();
         if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -250,6 +259,7 @@ export const endpoints = {
         materialSetStatus: (id: string) => `/academics/materials/${id}/set-status/`,
         behaviorNotes: '/academics/behavior-notes/',
         behaviorNoteDetail: (id: string) => `/academics/behavior-notes/${id}/`,
+        gradingScale: '/academics/grading-scale/',
     },
 
     finance: {
@@ -294,6 +304,14 @@ export const endpoints = {
         detail: (id: string) => `/auth/tickets/${id}/`,
         messages: (id: string) => `/auth/tickets/${id}/messages/`,
         unreadCount: '/auth/tickets/unread-count/',
+    },
+
+    tenant: {
+        config: '/tenant/config/',
+        roles: '/tenant/roles/',
+        roleDetail: (id: string) => `/tenant/roles/${id}/`,
+        assignRole: '/tenant/roles/assign/',
+        permissions: '/tenant/permissions/',
     },
 
 };

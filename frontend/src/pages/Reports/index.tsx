@@ -7,8 +7,9 @@ import { api, endpoints } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { useDialog } from '../../context/DialogContext';
 import { useSession } from '../../context/SessionContext';
+import { useTenant } from '../../context/TenantContext';
 import SessionSelector from '../../components/ui/SessionSelector';
-import { getList, calculateGrade, getGradeRemark } from '../../utils/helpers';
+import { getList, calculateGrade, getGradeRemark, getGradeColor, getGradingScale } from '../../utils/helpers';
 import logo from '../../assets/anyilogo.png';
 import type { SchoolClass, Term, User, StudentScore } from '../../types';
 import FilterDropdown from '../../components/ui/FilterDropdown';
@@ -77,6 +78,7 @@ export default function Reports() {
     const { user } = useAuth();
     const { confirm, showAlert } = useDialog();
     const { selectedYear, selectedTerm, setSelectedTerm, isHistorical, termsForSelectedYear } = useSession();
+    const { tenant } = useTenant();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -629,7 +631,9 @@ export default function Reports() {
                                     const aRemark = adminRemarks[student.id] || '';
                                     const isPub = !!publishedStatus[student.id];
                                     const avgNum = stats.average;
-                                    const gradeColor = avgNum >= 75 ? 'text-emerald-400' : avgNum >= 55 ? 'text-sky-400' : avgNum >= 45 ? 'text-indigo-400' : avgNum >= 30 ? 'text-amber-400' : 'text-rose-400';
+                                    const avgGrade = avgNum > 0 ? calculateGrade(avgNum) : '—';
+                                    const gradeBadgeClasses = getGradeColor(avgGrade);
+                                    const gradeColor = gradeBadgeClasses.split(' ').find(c => c.startsWith('text-')) || 'text-slate-400';
 
                                     return (
                                         <tr key={student.id} className={`border-b border-white/[0.03] transition-all group ${isPub ? 'hover:bg-emerald-500/[0.02]' : 'hover:bg-white/[0.015]'
@@ -655,13 +659,8 @@ export default function Reports() {
                                                 {avgNum > 0 ? (
                                                     <div className="flex flex-col items-center">
                                                         <span className={`font-black font-mono text-sm ${gradeColor}`}>{avgNum.toFixed(1)}%</span>
-                                                        <span className={`text-[9px] font-bold mt-0.5 px-1.5 py-0.5 rounded-full border ${avgNum >= 75 ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' :
-                                                            avgNum >= 55 ? 'bg-sky-500/10 border-sky-500/20 text-sky-400' :
-                                                                avgNum >= 45 ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400' :
-                                                                    avgNum >= 30 ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' :
-                                                                        'bg-rose-500/10 border-rose-500/20 text-rose-400'
-                                                            }`}>
-                                                            {avgNum >= 75 ? 'A' : avgNum >= 55 ? 'B' : avgNum >= 45 ? 'C' : avgNum >= 30 ? 'D' : 'F'}
+                                                        <span className={`text-[9px] font-bold mt-0.5 px-1.5 py-0.5 rounded-full border ${gradeBadgeClasses}`}>
+                                                            {avgGrade}
                                                         </span>
                                                     </div>
                                                 ) : <span className="text-slate-600 font-mono">—</span>}
@@ -853,17 +852,17 @@ export default function Reports() {
                                 }}>
                                     {/* Left: Logo + School Info */}
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                        <img src={logo} alt="School Logo" style={{ width: '56px', height: '56px', objectFit: 'contain', flexShrink: 0 }} />
+                                        <img src={tenant.logoUrl || logo} alt="School Logo" style={{ width: '56px', height: '56px', objectFit: 'contain', flexShrink: 0 }} />
                                         <div>
                                             <div style={{ fontSize: '15pt', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.03em', color: '#1e3a8a' }}>
-                                                Anyi Primary School
+                                                {tenant.name}
                                             </div>
                                             <div style={{ fontSize: '8.5pt', color: '#0f172a', marginTop: '1px', fontWeight: 700 }}>
-                                                Empowering Tomorrow's Leader, Today.
+                                                {tenant.motto}
                                             </div>
                                             <div style={{ display: 'flex', gap: '14px', fontSize: '7.5pt', color: '#475569', marginTop: '3px', fontWeight: 500 }}>
-                                                <span>📍 123, School Road, Lagos</span>
-                                                <span>📞 +234 812 691 5872</span>
+                                                <span>{tenant.address}</span>
+                                                <span>{tenant.contactPhone}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -943,14 +942,14 @@ export default function Reports() {
                                         </thead>
                                         <tbody>
                                             {previewData.subjects.map((sub, i) => (
-                                                <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                                                <tr key={i} className="print-avoid-break" style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                                                     <td style={{ padding: '4px 8px', fontWeight: 600, color: '#334155' }}>{sub.subjectName}</td>
-                                                    <td style={{ padding: '4px 8px', textAlign: 'center', fontFamily: 'monospace', color: '#0f172a' }}>{sub.caScore}</td>
-                                                    <td style={{ padding: '4px 8px', textAlign: 'center', fontFamily: 'monospace', color: '#0f172a' }}>{sub.examScore}</td>
-                                                    <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, fontFamily: 'monospace', color: '#0f172a' }}>{sub.totalScore}</td>
+                                                    <td className="tabular-nums" style={{ padding: '4px 8px', textAlign: 'center', color: '#0f172a' }}>{sub.caScore}</td>
+                                                    <td className="tabular-nums" style={{ padding: '4px 8px', textAlign: 'center', color: '#0f172a' }}>{sub.examScore}</td>
+                                                    <td className="tabular-nums" style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#0f172a' }}>{sub.totalScore}</td>
                                                     <td style={{
                                                         padding: '4px 8px', textAlign: 'center', fontWeight: 900,
-                                                        color: sub.grade === 'A' ? '#15803d' : sub.grade === 'B' ? '#1d4ed8' : sub.grade === 'C' ? '#7c3aed' : sub.grade === 'D' ? '#b45309' : '#dc2626'
+                                                        color: sub.grade === 'A' ? '#15803d' : sub.grade === 'B' ? '#1d4ed8' : sub.grade === 'C' ? '#7c3aed' : sub.grade === 'D' ? '#b45309' : sub.grade === 'E' ? '#ea580c' : '#dc2626'
                                                     }}>{sub.grade}</td>
                                                     <td style={{ padding: '4px 8px', textAlign: 'center', color: '#475569', fontWeight: 500 }}>{getGradeRemark(sub.totalScore)}</td>
                                                 </tr>
@@ -1003,7 +1002,7 @@ export default function Reports() {
                                 </div>
 
                                 {/* ── 3-COLUMN METADATA ROW: Grading Key + Attendance + Stats ── */}
-                                <div style={{
+                                <div className="print-avoid-break" style={{
                                     display: 'grid', gridTemplateColumns: '1.2fr auto 1fr auto 1.3fr', gap: '6px',
                                     border: '1px solid #e2e8f0', borderRadius: '10px', padding: '4mm 5mm',
                                     background: '#f8fafc', marginBottom: '5mm', position: 'relative', zIndex: 1,
@@ -1015,15 +1014,16 @@ export default function Reports() {
                                             Grading Key
                                         </div>
                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 12px', fontSize: '7.5pt', fontWeight: 700 }}>
-                                            {[
-                                                ['A', '75–100', '#15803d'], 
-                                                ['B', '65–74', '#1d4ed8'], 
-                                                ['C', '55–64', '#7c3aed'], 
-                                                ['D', '45–54', '#b45309'], 
-                                                ['F', 'Below 45', '#dc2626']
-                                            ].map(([g, r, c]) => (
-                                                <span key={g} style={{ color: c }}>{g}: {r}</span>
-                                            ))}
+                                            {getGradingScale().map((band) => {
+                                                const colorMap: Record<string, string> = {
+                                                    A: '#15803d', B: '#1d4ed8', C: '#7c3aed', D: '#b45309', E: '#ea580c', F: '#dc2626',
+                                                };
+                                                return (
+                                                    <span key={band.grade} className="tabular-nums" style={{ color: colorMap[band.grade] || '#334155' }}>
+                                                        {band.grade}: {band.min_score}–{band.max_score}
+                                                    </span>
+                                                );
+                                            })}
                                         </div>
                                     </div>
 
@@ -1074,7 +1074,7 @@ export default function Reports() {
                                 </div>
 
                                 {/* ── PSYCHOMOTOR & REMARKS ROW ── */}
-                                <div style={{
+                                <div className="print-avoid-break" style={{
                                     display: 'grid', gridTemplateColumns: '1.2fr auto 1.4fr 1.4fr', gap: '12px',
                                     marginBottom: '6mm', position: 'relative', zIndex: 1, alignItems: 'stretch'
                                 }}>
@@ -1136,7 +1136,7 @@ export default function Reports() {
                                 </div>
 
                                 {/* ── SIGNATURES ── */}
-                                <div style={{
+                                <div className="print-avoid-break" style={{
                                     display: 'grid', gridTemplateColumns: '1fr 1fr 1fr',
                                     gap: '6mm', paddingTop: '10mm', position: 'relative', zIndex: 1,
                                     alignItems: 'end'

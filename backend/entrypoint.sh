@@ -36,19 +36,22 @@ while ! nc -z redis 6379 2>/dev/null; do
 done
 echo "✓ Redis is ready"
 
-# Run migrations
-echo "Running migrations..."
-python manage.py migrate --noinput
-echo "✓ Migrations complete"
+# Only the web server container should run migrations, collectstatic, and superuser setup
+# so celery_worker / celery_beat don't race on staticfiles or database initialization.
+if [[ "$*" != *"celery"* ]]; then
+  # Run migrations
+  echo "Running migrations..."
+  python manage.py migrate --noinput
+  echo "✓ Migrations complete"
 
-# Collect static files
-echo "Collecting static files..."
-python manage.py collectstatic --noinput --clear
-echo "✓ Static files collected"
+  # Collect static files
+  echo "Collecting static files..."
+  python manage.py collectstatic --noinput --clear
+  echo "✓ Static files collected"
 
-# Superuser initialization check
-echo "Checking superuser..."
-python manage.py shell <<EOF
+  # Superuser initialization check
+  echo "Checking superuser..."
+  python manage.py shell <<EOF
 import os
 from django.conf import settings
 from accounts.models import User
@@ -85,6 +88,7 @@ elif settings.DEBUG:
 else:
     print('ℹ Production mode (DEBUG=False): skipping automatic default superuser creation.')
 EOF
+fi
 
 echo "=== Backend Ready! ==="
 echo ""

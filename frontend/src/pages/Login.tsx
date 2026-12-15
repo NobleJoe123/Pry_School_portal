@@ -1,104 +1,78 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Eye, EyeOff, GraduationCap } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { useTenant } from '../context/TenantContext';
 import type { User, UserRole, EnrollmentStatus } from '../types';
 import hero from '../assets/Hero1.jpg';
-import logo from '../assets/anyilogo.png';
+import SkulifyLogo from '../components/ui/SkulifyLogo';
+import SkulifyLoader from '../components/ui/SkulifyLoader';
 import EnrollmentPendingModal from '../components/EnrollmentPendingModal';
 import EnrollmentAdmissionModal from '../components/EnrollmentAdmissionModal';
 import TeacherFirstLoginModal from '../components/TeacherFirstLoginModal';
-
-// Role Mapping
+import ParentAccountSetupModal from '../components/ParentAccountSetupModal';
 
 const ROLE_ROUTES: Record<UserRole, string> = {
   admin: '/dashboard',
   teacher: '/teacher',
   parent: '/parent',
   student: '/student',
-
 };
 
-
-// Background
-
 function LeftPanel() {
+  const { tenant } = useTenant();
   const roles: { label: string; color: string }[] = [
-    { label: 'Admin', color: 'bg-amber-500/20 text-amber-300 border-amber-500' },
-    { label: 'Teacher', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500' },
-    { label: 'Parent', color: 'bg-sky-500/20 text-sky-300 border-sky-500' },
-    { label: 'Student', color: 'bg-violet-500/20 text-violet-300 border-violet-500' },
-  ];
-
-  const stats: { num: string; label: string; color: string }[] = [
-    { num: '500+', label: 'Students', color: 'text-emerald-500 ' },
-    { num: '40+', label: 'Teachers', color: 'text-white-300' },
-    { num: '90%', label: 'Uptime', color: 'text-white-300' },
+    { label: 'Admin', color: 'bg-blue-500/20 text-blue-200 border-blue-400/40' },
+    { label: 'Teacher', color: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+    { label: 'Parent', color: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
+    { label: 'Pupil', color: 'bg-white/10 text-slate-200 border-white/25' },
   ];
 
   return (
     <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 overflow-hidden bg-panel-dark">
-      <img src={hero} alt="Login hero" className="absolute inset-0 w-full h-full object-cover" />
+      <img src={hero} alt="Campus backdrop" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#07111f]/90 via-[#0d2142]/80 to-[#06201a]/80" />
 
-      <div className="absolute inset-0 bg-black/50" />
-
-      {/* Grid texture */}
-
-      <div className="absolute inset-0 opacity-[0.04] pointer-events-none"
-        style={{
-          backgroundImage: `linear-gradient(rgba(255,255,255,.4) 1px, transparent 1px),
-                            linear-gradient(90deg, rgba(255,255,255,.4) 1px, transparent 1px)`, backgroundSize: '40px 40px',
-        }} />
-
-      {/* light */}
-      <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full opacity-10 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, #f59e0b, transparent 70%)' }} />
-
-      <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full opacity-10 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, #10b981, transparent 70%)' }} />
-
-      {/* Logo */}
-      <div className="relative z-10 flex items-center gap-3">
-        <img src={logo} alt="Anyi Primary School Logo" className="w-10 h-10 object-contain shrink-0" />
-        <div>
-          <p className="text-white font-semibold text-lg leading-tight">Anyi</p>
-          <p className="text-slate-400 text-xs"> Primary School Portal</p>
-        </div>
+      <div className="relative z-10 flex items-center justify-between">
+        <SkulifyLogo size={40} subtitle={tenant.name} />
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+        >
+          <ArrowLeft size={14} /> Home
+        </Link>
       </div>
-      {/* Hero */}
-      <div className="relative z-10">
-        <h1 className="text-5xl font-black text-white leading-tight mb-6"
-          style={{ fontFamily: " 'DM Serif Display', serif", letterSpacing: '1px' }}> Hi <br />
-          <span className="text-gradient-brand"> Tomorrow's </span>
-          <br />  Leaders.
+
+      <div className="relative z-10 space-y-6">
+        <h1 className="font-display text-5xl font-black text-white leading-tight">
+          Empowering <br />
+          <span className="text-gradient-brand italic">Tomorrow&apos;s</span> <br />
+          Leaders.
         </h1>
-        <p className="text-slate-400 text-sm text-white leading-relaxed max-w-sm"> A unified portal for everything your primary school needs in one place. </p>
-          <p className="text-slate-400 text-sm text-white leading-relaxed max-w-sm"> let's get the portal started....</p>
-        <div className="flex flex-wrap gap-2 mt-8">
+        <p className="text-slate-300 text-sm leading-relaxed max-w-sm">
+          Sign in to {tenant.name} on {tenant.platformName} for attendance, scores, fee payments, and term reports.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-2">
           {roles.map((r) => (
-            <span key={r.label} className={`text-xs px-3 py-1.5 rounded-full border font-medium ${r.color}`}> {r.label} </span>
+            <span key={r.label} className={`text-xs px-3 py-1.5 rounded-full border font-semibold ${r.color}`}>
+              {r.label}
+            </span>
           ))}
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="relative z-10 flex gap-10">{stats.map(({ num, label }) => (
-        <div key={label}>
-          <p className="text-white font-bold text-2xl">{num}</p>
-          <p className="text-slate-500 text-xs mt-0.5">{label}</p>
-        </div>
-      ))}
+      <div className="relative z-10 text-xs text-slate-400">
+        {tenant.platformName} · Secure Role-Based Access
       </div>
-
     </div>
   );
-
 }
 
-// Login page
-
 export default function Login() {
-  const { login, user } = useAuth();
+  const { login, user, refreshUser } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const { tenant } = useTenant();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -108,13 +82,12 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Enrollment modals state
   const [showPendingModal, setShowPendingModal] = useState(false);
   const [showAdmissionModal, setShowAdmissionModal] = useState(false);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus | null>(null);
 
-  // Teacher first-login modal state
   const [showTeacherFirstLogin, setShowTeacherFirstLogin] = useState(false);
+  const [showParentAccountSetup, setShowParentAccountSetup] = useState(false);
   const [firstLoginUser, setFirstLoginUser] = useState<User | null>(null);
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
@@ -129,36 +102,36 @@ export default function Login() {
       const loggedInUser = result.user;
       const status = result.enrollmentStatus;
 
-      // Handle enrollment status for parents
       if (loggedInUser.role === 'parent' && status) {
         setEnrollmentStatus(status);
-
         if (status.status === 'pending') {
-          // Show pending enrollment modal
           setShowPendingModal(true);
           return;
         } else if (status.status === 'denied') {
-          setError('Your enrollment request has been denied. Please contact the administrator.');
-          return;
-        } else if (status.status === 'approved' && status.linked_students_count === 0) {
-          // Show admission number linking modal
-          setShowAdmissionModal(true);
+          setError('Your enrollment request has been denied. Please contact the school administrator.');
           return;
         }
       }
 
-      // Teacher first-login: intercept before redirect
+      if (loggedInUser.role === 'parent' && !loggedInUser.first_login_completed) {
+        setFirstLoginUser(loggedInUser);
+        setShowParentAccountSetup(true);
+        return;
+      }
+
+      if (loggedInUser.role === 'parent' && status && status.status === 'approved' && status.linked_students_count === 0) {
+        setShowAdmissionModal(true);
+        return;
+      }
+
       if (loggedInUser.role === 'teacher' && !loggedInUser.first_login_completed) {
         setFirstLoginUser(loggedInUser);
         setShowTeacherFirstLogin(true);
         return;
       }
 
-      // Normal redirect
       let destination = from || ROLE_ROUTES[loggedInUser.role];
-
-      // Prevent role-incompatible redirects
-      const isAdminRoute = ['/dashboard', '/students', '/teachers', '/parents', '/classes', '/academics', '/finance', '/attendance', '/reports'].some(path => destination.startsWith(path));
+      const isAdminRoute = ['/dashboard', '/students', '/teachers', '/parents', '/classes', '/academics', '/finance', '/attendance', '/reports'].some((p) => destination.startsWith(p));
       const isTeacherRoute = destination.startsWith('/teacher');
       const isParentRoute = destination.startsWith('/parent');
       const isStudentRoute = destination.startsWith('/student');
@@ -174,7 +147,6 @@ export default function Login() {
       }
 
       navigate(destination, { replace: true });
-
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
     } finally {
@@ -182,139 +154,141 @@ export default function Login() {
     }
   };
 
-  const handlePendingModalClose = () => {
-    setShowPendingModal(false);
-  };
-
-  const handleAdmissionSuccess = () => {
-    setShowAdmissionModal(false);
-    navigate('/parent', { replace: true });
-  };
-
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex bg-background text-foreground">
       <LeftPanel />
 
-      {/* Right panel */}
+      <div className="flex-1 flex items-center justify-center p-5 sm:p-8 relative">
+        <div className="absolute top-4 right-4 flex items-center gap-2">
+          <Link
+            to="/"
+            className="lg:hidden px-3 py-2 rounded-xl bg-card border border-border text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            Home
+          </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground"
+          >
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        </div>
 
-      <div className="flex-1 flex items-center justify-center p-6 bg-[#f8f7f4]">
-        <div className="w-full max-w-md">
-
-          {/* Mobile Logo */}
-          <div className="flex lg:hidden items-center gap-3 mb-10">
-            <img src={logo} alt="Anyi Primary School Logo" className="w-10 h-10 object-contain shrink-0" />
-            <div>
-              <p className="font-semibold text-slate-800 text-lg"> Anyi </p>
-              <p className="text-slate-400 text-xs"> Primary School Portal </p>
-
-            </div>
+        <div className="w-full max-w-md auth-glass rounded-3xl p-6 sm:p-8 animate-modal-in">
+          <div className="lg:hidden mb-6">
+            <SkulifyLogo size={36} subtitle={tenant.name} />
           </div>
 
-          {/* Heading */}
-          <div className="mb-10">
-            <h2 className="text-3xl font-black text-slate-900 mb-2" style={{ fontFamily: "'DM Serif Display', serif" }}>
-              Sign in
-            </h2>
-            <p className="text-slate-500 text-sm"> Students use Admission Number; Staff use Email.</p>
+          <div className="mb-7">
+            <h2 className="font-display text-3xl font-bold text-foreground mb-1.5">Sign in</h2>
+            <p className="text-muted-foreground text-sm">
+              Pupils use Admission Number; Parents &amp; Staff use Email or Username.
+            </p>
           </div>
 
-
-          {/* Form */}
-
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-2">
-                Admission No / Email
+              <label htmlFor="login-identifier" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+                Admission No / Email / Username
               </label>
               <input
+                id="login-identifier"
+                name="username"
                 type="text"
+                autoComplete="username"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. ADM/2024/001 or parent@email.com"
-                className="w-full px-4 py-3.5 rounded-xl border text-slate-800 text-sm bg-white border-slate-200 placeholder-slate-300
-                focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400 transition-all duration-200"/>
-
+                placeholder="e.g. ADM2026001 or parent@example.com"
+                className="w-full px-4 py-3 rounded-xl border border-input bg-card text-foreground text-base sm:text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+              />
             </div>
 
-            {/* Password */}
-
             <div>
-              <div className="flex justify-between items-center mb-2">
-                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest">
+              <div className="flex justify-between items-center mb-1.5">
+                <label htmlFor="login-password" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Password
-
                 </label>
-                <Link to="/forgot-password" className="text-xs text-amber-600 hover:text-amber-700 font-medium transition-colors"> Forgot password</Link>
+                <Link to="/forgot-password" className="text-xs text-primary hover:underline font-medium">
+                  Forgot password?
+                </Link>
               </div>
               <div className="relative">
-                <input type={showPw ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
-                  placeholder="......."
-                  className="w-full px-4 py-3.5 pr-12 rounded-xl border text-slate-800 text-sm bg-white border-slate-200
-                  placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-4 transition-all duration-200" />
-                <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400
-                        hover:text-slate-600 transition-colors" aria-label={showPw ? 'Hide password' : 'Show password'}>
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPw ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-4 py-3 pr-12 rounded-xl border border-input bg-card text-foreground text-base sm:text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw(!showPw)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                >
                   {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
-            {/* Error */}
-
             {error && (
-              <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-100">
-                <span className="text-red-500 text-sm mt-0.5">⚠</span>
-                <p className="text-red-600 text-sm">{error}</p>
+              <div className="px-4 py-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium">
+                {error}
               </div>
             )}
 
-            {/* Submit */}
-
-            <button type="submit" disabled={loading} className="w-full py-3.5 rounded-xl font-semibold text-sm text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed bg-[#0f1923] hover:bg-[#1e3a5f]"
-              style={{
-                boxShadow: loading ? 'none' : '0 4px 24px rgba(15,25,35,0.25)',
-              }}>
-              {loading ? (<span className="flex items-center justify-center gap-2">
-                <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-
-                </svg>
-                Signing in.....
-              </span>
-              ) : ('Sign In')}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 rounded-xl font-semibold text-sm text-primary-foreground bg-primary hover:bg-primary/90 disabled:opacity-60 transition-all shadow-sm flex items-center justify-center gap-2"
+            >
+              {loading ? <SkulifyLoader size="xs" variant="inline" label="Signing in..." /> : 'Sign In'}
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="flex items-center gap-3 my-8">
-            <div className="flex-1 h-px bg-slate-200" />
-            <p className="text-xs text-slate-400 font-medium">OR</p>
-            <div className="flex-1 h-px bg-slate-200" />
-
+          <div className="flex items-center gap-3 my-6">
+            <div className="flex-1 h-px bg-border" />
+            <span className="text-xs text-muted-foreground font-medium">OR</span>
+            <div className="flex-1 h-px bg-border" />
           </div>
 
-          {/* Register */}
-          <p className="text-sm text-slate-500 text-center"> Don't have an account? <a href="/enrol" className="text-amber-600 hover:text-amber-700 font-semibold transition-colors"> Enroll Now </a> </p>
-
-          <p className="text-center text-xs text-slate-400 mt-12"> &copy; {new Date().getFullYear()} Jascube Technologies . All rights reserved.</p>
+          <div className="text-center space-y-2 text-sm text-muted-foreground">
+            <p>
+              Applying for admission?{' '}
+              <Link to="/enrol" className="text-primary hover:underline font-semibold">
+                Enrol Now
+              </Link>
+            </p>
+            <p className="text-xs">
+              School Administrator?{' '}
+              <Link to="/admin/login" className="text-success hover:underline font-semibold">
+                Admin Login
+              </Link>
+            </p>
+          </div>
         </div>
-
-
       </div>
 
-      {/* Modals */}
-      <EnrollmentPendingModal isOpen={showPendingModal} onClose={handlePendingModalClose} />
+      <EnrollmentPendingModal isOpen={showPendingModal} onClose={() => setShowPendingModal(false)} />
       {user && (
         <EnrollmentAdmissionModal
           isOpen={showAdmissionModal}
           parentId={user.id}
-          onSuccess={handleAdmissionSuccess}
+          onSuccess={() => {
+            setShowAdmissionModal(false);
+            navigate('/parent', { replace: true });
+          }}
         />
       )}
 
-      {/* Teacher first-login two-step modal */}
-      {firstLoginUser && (
+      {firstLoginUser && showTeacherFirstLogin && (
         <TeacherFirstLoginModal
           isOpen={showTeacherFirstLogin}
           teacherName={firstLoginUser.full_name}
@@ -326,9 +300,23 @@ export default function Login() {
         />
       )}
 
-      {/* Google Fonts */}
-
-      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet" />
+      {firstLoginUser && showParentAccountSetup && (
+        <ParentAccountSetupModal
+          isOpen={showParentAccountSetup}
+          parentName={firstLoginUser.full_name}
+          parentEmail={firstLoginUser.email}
+          currentUsername={firstLoginUser.username}
+          onSuccess={async () => {
+            await refreshUser();
+            setShowParentAccountSetup(false);
+            if (enrollmentStatus && enrollmentStatus.linked_students_count === 0) {
+              setShowAdmissionModal(true);
+            } else {
+              navigate(ROLE_ROUTES.parent, { replace: true });
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

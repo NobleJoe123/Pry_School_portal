@@ -6,20 +6,25 @@ from django.utils import timezone
 
 class AcademicYear(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=20, unique=True, help_text="e.g. 2025/2026")
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='academic_years')
+    name = models.CharField(max_length=20, help_text="e.g. 2025/2026")
     start_date = models.DateField()
     end_date = models.DateField()
     is_current = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-start_date']
+        unique_together = ('school', 'name')
 
     def __str__(self):
         return self.name
 
     def save(self, *args, **kwargs):
         if self.is_current:
-            AcademicYear.objects.exclude(id=self.id).update(is_current=False)
+            qs = AcademicYear.objects.exclude(id=self.id)
+            if self.school_id:
+                qs = qs.filter(school_id=self.school_id)
+            qs.update(is_current=False)
         super().save(*args, **kwargs)
 
 class Term(models.Model):
@@ -74,11 +79,13 @@ class Term(models.Model):
 class ClassLevel(models.Model):
     """e.g. Nursery 1, Primary 1"""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=50, unique=True)
-    numeric_level = models.IntegerField(unique=True, help_text="Used for sorting classes")
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='class_levels')
+    name = models.CharField(max_length=50)
+    numeric_level = models.IntegerField(help_text="Used for sorting classes")
 
     class Meta:
         ordering = ['numeric_level']
+        unique_together = (('school', 'name'), ('school', 'numeric_level'))
 
     def __str__(self):
         return self.name
@@ -86,6 +93,7 @@ class ClassLevel(models.Model):
 class SchoolClass(models.Model):
     """e.g. Primary 1A, Primary 1B"""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='school_classes')
     name = models.CharField(max_length=50)
     level = models.ForeignKey(ClassLevel, on_delete=models.CASCADE, related_name='classes')
     teacher = models.ForeignKey(
@@ -107,12 +115,13 @@ class SchoolClass(models.Model):
 
 class Subject(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='subjects')
     name = models.CharField(max_length=100)
-    code = models.CharField(max_length=10, unique=True)
+    code = models.CharField(max_length=10)
     level = models.ForeignKey(ClassLevel, on_delete=models.CASCADE, related_name='subjects')
     
     class Meta:
-        unique_together = ('name', 'level')
+        unique_together = (('name', 'level'), ('school', 'code'))
 
     def __str__(self):
         return f"{self.name} ({self.level.name})"

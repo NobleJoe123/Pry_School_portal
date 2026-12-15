@@ -3,8 +3,11 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { DialogProvider } from './context/DialogContext';
 import { SessionProvider } from './context/SessionContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { TenantProvider } from './context/TenantContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './components/DashboardLayout';
+import SkulifyLoader from './components/ui/SkulifyLoader';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Login = lazy(() => import('./pages/Login'));
@@ -41,21 +44,23 @@ const StudentGrades = lazy(() => import('./pages/StudentGrades'));
 const StudentAttendancePage = lazy(() => import('./pages/Attendance/StudentAttendance'));
 
 const Settings = lazy(() => import('./pages/Settings'));
+const RolesPage = lazy(() => import('./pages/Settings/RolesPage'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const CalendarPage = lazy(() => import('./pages/Calendar'));
 
 const PageLoader = () => (
-  <div className="min-h-[50vh] flex items-center justify-center">
-    <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
-  </div>
+  <SkulifyLoader size="md" variant="section" label="Loading workspace..." />
 );
 
 const NotFound = () => (
-  <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-    <div className="text-center">
-      <p className="text-6xl font-black text-slate-700 mb-4">404</p>
-      <p className="text-white font-semibold text-xl mb-2"> Page Not Found</p>
-      <a href="/login" className="text-amber-400 text-sm hover:text-amber-300">← Back to Login</a>
+  <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
+    <div className="text-center max-w-sm">
+      <p className="text-6xl font-black text-muted-foreground/40 tabular-nums mb-3">404</p>
+      <p className="font-display font-bold text-2xl mb-2">Page Not Found</p>
+      <p className="text-sm text-muted-foreground mb-6">The portal page you requested does not exist or has moved.</p>
+      <a href="/login" className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors">
+        Back to Sign In
+      </a>
     </div>
   </div>
 );
@@ -64,11 +69,13 @@ const NotFound = () => (
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <DialogProvider>
-        <AuthProvider>
-          <SessionProvider>
-            <Suspense fallback={<PageLoader />}>
+    <ThemeProvider>
+      <TenantProvider>
+        <BrowserRouter>
+          <DialogProvider>
+            <AuthProvider>
+              <SessionProvider>
+                <Suspense fallback={<PageLoader />}>
               <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
@@ -94,6 +101,7 @@ export default function App() {
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/admin/materials" element={<AdminMaterials />} />
                 <Route path="/admin/tickets" element={<AdminTickets />} />
+                <Route path="/roles" element={<RolesPage />} />
               </Route>
 
               {/* Teacher Only Routes */}
@@ -141,6 +149,8 @@ export default function App() {
         </AuthProvider>
       </DialogProvider>
     </BrowserRouter>
+      </TenantProvider>
+    </ThemeProvider>
 
   );
 }

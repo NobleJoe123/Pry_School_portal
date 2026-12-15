@@ -4,15 +4,19 @@ import {
     TrendingUp, Calendar, BookOpen, X, Printer, Loader2, ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenant } from '../../context/TenantContext';
 import { api, endpoints } from '../../utils/api';
 import logo from '../../assets/anyilogo.png';
-import { getList, calculateGrade, getGradeRemark } from '../../utils/helpers';
+import { getList, calculateGrade, getGradeRemark, getGradingScale } from '../../utils/helpers';
+import SkulifyLoader from '../../components/ui/SkulifyLoader';
 
 function gradeInfo(avg: number) {
-    if (avg >= 75) return { grade: 'A', color: '#15803d', bg: '#dcfce7', border: '#16a34a' };
-    if (avg >= 55) return { grade: 'B', color: '#1d4ed8', bg: '#dbeafe', border: '#2563eb' };
-    if (avg >= 45) return { grade: 'C', color: '#7c3aed', bg: '#ede9fe', border: '#7c3aed' };
-    if (avg >= 30) return { grade: 'D', color: '#b45309', bg: '#fef3c7', border: '#d97706' };
+    const grade = calculateGrade(avg);
+    if (grade === 'A') return { grade: 'A', color: '#15803d', bg: '#dcfce7', border: '#16a34a' };
+    if (grade === 'B') return { grade: 'B', color: '#1d4ed8', bg: '#dbeafe', border: '#2563eb' };
+    if (grade === 'C') return { grade: 'C', color: '#7c3aed', bg: '#ede9fe', border: '#7c3aed' };
+    if (grade === 'D') return { grade: 'D', color: '#b45309', bg: '#fef3c7', border: '#d97706' };
+    if (grade === 'E') return { grade: 'E', color: '#ea580c', bg: '#ffedd5', border: '#ea580c' };
     return { grade: 'F', color: '#dc2626', bg: '#fee2e2', border: '#dc2626' };
 }
 
@@ -108,6 +112,7 @@ function ReportCardA4({
     const bestSubject = subjects.length > 0 ? [...subjects].sort((a, b) => b.totalScore - a.totalScore)[0] : null;
     const weakSubject = subjects.length > 0 ? [...subjects].sort((a, b) => a.totalScore - b.totalScore)[0] : null;
 
+    const { tenant } = useTenant();
     const position = report.class_position || '—';
     const classSize = report.class_size || '—';
 
@@ -122,19 +127,19 @@ function ReportCardA4({
         >
             {/* Watermark */}
             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', zIndex: 0, opacity: 0.025 }}>
-                <img src={logo} alt="" style={{ width: 280, height: 280, objectFit: 'contain', transform: 'rotate(-15deg)' }} />
+                <img src={tenant.logoUrl || logo} alt="" style={{ width: 280, height: 280, objectFit: 'contain', transform: 'rotate(-15deg)' }} />
             </div>
 
             {/* HEADER */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '4px solid #1e3a8a', paddingBottom: '3mm', marginBottom: '5mm', position: 'relative', zIndex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <img src={logo} alt="School Logo" style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0 }} />
+                    <img src={tenant.logoUrl || logo} alt="School Logo" style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0 }} />
                     <div>
-                        <div style={{ fontSize: '15pt', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.03em', color: '#1e3a8a' }}>Anyi Primary School</div>
-                        <div style={{ fontSize: '8.5pt', color: '#0f172a', marginTop: 1, fontWeight: 700 }}>Empowering Tomorrow's Leader, Today.</div>
+                        <div style={{ fontSize: '15pt', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.03em', color: '#1e3a8a' }}>{tenant.name}</div>
+                        <div style={{ fontSize: '8.5pt', color: '#0f172a', marginTop: 1, fontWeight: 700 }}>{tenant.motto}</div>
                         <div style={{ display: 'flex', gap: 14, fontSize: '7.5pt', color: '#475569', marginTop: 3, fontWeight: 500 }}>
-                            <span>📍 123, School Road, Lagos</span>
-                            <span>📞 +234 812 691 5872</span>
+                            <span>{tenant.address}</span>
+                            <span>{tenant.contactPhone}</span>
                         </div>
                     </div>
                 </div>
@@ -220,7 +225,7 @@ function ReportCardA4({
             </div>
 
             {/* ── 3-COLUMN METADATA ROW ── */}
-            <div style={{
+            <div className="print-avoid-break" style={{
                 display: 'grid', gridTemplateColumns: '1.2fr auto 1fr auto 1.3fr', gap: '6px',
                 border: '1px solid #e2e8f0', borderRadius: '10px', padding: '4mm 5mm',
                 background: '#f8fafc', marginBottom: '5mm', position: 'relative', zIndex: 1,
@@ -232,15 +237,16 @@ function ReportCardA4({
                         Grading Key
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 12px', fontSize: '7.5pt', fontWeight: 700 }}>
-                        {[
-                            ['A', '75–100', '#15803d'], 
-                            ['B', '55–74', '#1d4ed8'], 
-                            ['C', '45–54', '#7c3aed'], 
-                            ['D', '30–44', '#b45309'], 
-                            ['F', 'Below 30', '#dc2626']
-                        ].map(([g, r, c]) => (
-                            <span key={g} style={{ color: c }}>{g}: {r}</span>
-                        ))}
+                        {getGradingScale().map((band) => {
+                            const colorMap: Record<string, string> = {
+                                A: '#15803d', B: '#1d4ed8', C: '#7c3aed', D: '#b45309', E: '#ea580c', F: '#dc2626',
+                            };
+                            return (
+                                <span key={band.grade} className="tabular-nums" style={{ color: colorMap[band.grade] || '#334155' }}>
+                                    {band.grade}: {band.min_score}–{band.max_score}
+                                </span>
+                            );
+                        })}
                     </div>
                 </div>
 
@@ -422,7 +428,7 @@ function ReportPreviewModal({
                 <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-900/40 p-6 flex justify-center print:bg-white print:p-0 print:overflow-visible">
                     {loadingScores ? (
                         <div className="flex items-center justify-center h-40">
-                            <Loader2 size={32} className="text-amber-400 animate-spin" />
+                            <SkulifyLoader variant="inline" size="md" label="Loading report card..." />
                         </div>
                     ) : (
                         <ReportCardA4

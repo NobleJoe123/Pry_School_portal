@@ -1,18 +1,52 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
+from accounts.permissions import IsAdminOrReadOnly, IsTeacherOrAdminWrite
+from tenants.mixins import TenantScopedViewSetMixin
 from .models import StudentAttendance, TeacherAttendance, AttendanceSubmission
 from .serializers import StudentAttendanceSerializer, TeacherAttendanceSerializer, AttendanceSubmissionSerializer
 
-class StudentAttendanceViewSet(viewsets.ModelViewSet):
+class StudentAttendanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = StudentAttendance.objects.all()
     serializer_class = StudentAttendanceSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsTeacherOrAdminWrite]
+
+    def _assert_can_modify_attendance(self, user, school_class, date, instance=None):
+        if getattr(user, 'role', None) == 'admin' or user.is_staff:
+            return
+        if getattr(user, 'role', None) != 'teacher' or not school_class or school_class.teacher_id != user.id:
+            raise PermissionDenied("You do not have permission to modify attendance for this class.")
+        if instance and instance.is_locked:
+            raise PermissionDenied("This attendance record is locked.")
+        if AttendanceSubmission.objects.filter(school_class=school_class, date=date, is_locked=True).exists():
+            raise PermissionDenied("Attendance for this class and date has already been submitted and locked.")
+
+    def perform_create(self, serializer):
+        school_class = serializer.validated_data.get('school_class')
+        date = serializer.validated_data.get('date') or timezone.now().date()
+        self._assert_can_modify_attendance(self.request.user, school_class, date)
+        school = self.get_active_school()
+        if school:
+            serializer.save(school=school)
+        else:
+            serializer.save()
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        school_class = serializer.validated_data.get('school_class', instance.school_class)
+        date = serializer.validated_data.get('date', instance.date)
+        self._assert_can_modify_attendance(self.request.user, school_class, date, instance=instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_modify_attendance(self.request.user, instance.school_class, instance.date, instance=instance)
+        instance.delete()
 
     def get_queryset(self):
         user = self.request.user
-        queryset = StudentAttendance.objects.all()
+        queryset = self.filter_queryset_by_tenant(StudentAttendance.objects.all())
 
         if user.role == 'student':
             queryset = queryset.filter(student=user)
@@ -44,6 +78,9 @@ class StudentAttendanceViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'])
     def bulk_mark(self, request):
         """Bulk mark and submit attendance for a class on a specific date."""
+        if getattr(request.user, 'role', None) not in ('admin', 'teacher') and not request.user.is_staff:
+            return Response({'error': 'Only teachers and administrators can mark attendance.'}, status=status.HTTP_403_FORBIDDEN)
+
         data = request.data
         class_id = data.get('school_class')
         
@@ -208,7 +245,12 @@ class AttendanceSubmissionViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        user = self.request.user
         queryset = super().get_queryset()
+        if getattr(user, 'role', None) == 'teacher':
+            queryset = queryset.filter(school_class__teacher=user)
+        elif getattr(user, 'role', None) != 'admin' and not user.is_staff:
+            return queryset.none()
         date = self.request.query_params.get('date')
         if date:
             queryset = queryset.filter(date=date)
@@ -221,10 +263,12 @@ class AttendanceSubmissionViewSet(viewsets.ReadOnlyModelViewSet):
 class TeacherAttendanceViewSet(viewsets.ModelViewSet):
     queryset = TeacherAttendance.objects.all()
     serializer_class = TeacherAttendanceSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
         user = self.request.user
         if user.role == 'teacher':
             return TeacherAttendance.objects.filter(teacher=user).order_by('-date', 'id')
-        return TeacherAttendance.objects.all().order_by('-date', 'id')
+        if user.role == 'admin' or user.is_staff:
+            return TeacherAttendance.objects.all().order_by('-date', 'id')
+        return TeacherAttendance.objects.none()

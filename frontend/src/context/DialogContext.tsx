@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { AlertTriangle, Info, CheckCircle2, Trash2, X } from 'lucide-react';
 
 export type DialogVariant = 'danger' | 'warning' | 'info' | 'success';
@@ -26,7 +26,6 @@ interface DialogContextType {
 const DialogContext = createContext<DialogContextType | undefined>(undefined);
 
 export const DialogProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    // Confirmation dialog state
     const [confirmState, setConfirmState] = useState<{
         isOpen: boolean;
         title: string;
@@ -45,7 +44,6 @@ export const DialogProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         resolve: null,
     });
 
-    // Alert dialog state
     const [alertState, setAlertState] = useState<{
         isOpen: boolean;
         title: string;
@@ -91,45 +89,51 @@ export const DialogProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         });
     }, []);
 
-    const handleConfirmClose = (result: boolean) => {
-        if (confirmState.resolve) {
-            confirmState.resolve(result);
-        }
+    const handleConfirmClose = useCallback((result: boolean) => {
+        if (confirmState.resolve) confirmState.resolve(result);
         setConfirmState((prev) => ({ ...prev, isOpen: false, resolve: null }));
-    };
+    }, [confirmState]);
 
-    const handleAlertClose = () => {
-        if (alertState.resolve) {
-            alertState.resolve();
-        }
+    const handleAlertClose = useCallback(() => {
+        if (alertState.resolve) alertState.resolve();
         setAlertState((prev) => ({ ...prev, isOpen: false, resolve: null }));
-    };
+    }, [alertState]);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            if (confirmState.isOpen) handleConfirmClose(false);
+            else if (alertState.isOpen) handleAlertClose();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [confirmState.isOpen, alertState.isOpen, handleConfirmClose, handleAlertClose]);
 
     const getVariantStyles = (variant: DialogVariant) => {
         switch (variant) {
             case 'danger':
                 return {
-                    badgeBg: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-                    icon: <Trash2 className="w-6 h-6 text-rose-400" />,
-                    btnClass: 'bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white shadow-rose-600/20',
+                    badgeBg: 'bg-destructive/10 text-destructive border-destructive/25',
+                    icon: <Trash2 className="w-5 h-5 text-destructive" />,
+                    btnClass: 'bg-destructive hover:bg-destructive/90 text-destructive-foreground',
                 };
             case 'warning':
                 return {
-                    badgeBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-                    icon: <AlertTriangle className="w-6 h-6 text-amber-400" />,
-                    btnClass: 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold shadow-amber-500/20',
+                    badgeBg: 'bg-warning/15 text-warning border-warning/25',
+                    icon: <AlertTriangle className="w-5 h-5 text-warning" />,
+                    btnClass: 'bg-warning hover:bg-warning/90 text-warning-foreground font-bold',
                 };
             case 'success':
                 return {
-                    badgeBg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-                    icon: <CheckCircle2 className="w-6 h-6 text-emerald-400" />,
-                    btnClass: 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold shadow-emerald-500/20',
+                    badgeBg: 'bg-success/10 text-success border-success/25',
+                    icon: <CheckCircle2 className="w-5 h-5 text-success" />,
+                    btnClass: 'bg-success hover:bg-success/90 text-success-foreground font-bold',
                 };
             default:
                 return {
-                    badgeBg: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-                    icon: <Info className="w-6 h-6 text-blue-400" />,
-                    btnClass: 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-600/20',
+                    badgeBg: 'bg-primary/10 text-primary border-primary/25',
+                    icon: <Info className="w-5 h-5 text-primary" />,
+                    btnClass: 'bg-primary hover:bg-primary/90 text-primary-foreground',
                 };
         }
     };
@@ -141,50 +145,50 @@ export const DialogProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         <DialogContext.Provider value={{ confirm, showAlert }}>
             {children}
 
-            {/* In-Site Confirmation Modal */}
             {confirmState.isOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true">
                     <div
-                        className="fixed inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity animate-in fade-in"
+                        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm animate-backdrop-in"
                         onClick={() => handleConfirmClose(false)}
                     />
-                    <div
-                        className="relative w-full max-w-md rounded-2xl border border-white/10 p-6 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
-                        style={{ background: 'linear-gradient(145deg, #0d1b2a 0%, #0a1628 100%)' }}
-                    >
+                    <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-card text-card-foreground border border-border p-6 shadow-2xl overflow-hidden animate-sheet-up sm:animate-modal-in">
+                        <div className="sm:hidden flex justify-center -mt-2 mb-3">
+                            <span className="w-10 h-1 rounded-full bg-muted-foreground/30" />
+                        </div>
                         <button
                             type="button"
                             onClick={() => handleConfirmClose(false)}
-                            className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                            aria-label="Close dialog"
+                            className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                         >
                             <X className="w-4 h-4" />
                         </button>
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-start gap-4 pr-6">
                             <div className={`p-3 rounded-xl border shrink-0 ${confirmStyles.badgeBg}`}>
                                 {confirmStyles.icon}
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="text-lg font-bold text-white leading-tight">
+                                <h3 className="text-base font-bold text-foreground leading-tight">
                                     {confirmState.title}
                                 </h3>
-                                <p className="text-slate-400 text-sm mt-2 leading-relaxed whitespace-pre-line">
+                                <p className="text-muted-foreground text-sm mt-2 leading-relaxed whitespace-pre-line">
                                     {confirmState.message}
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-white/5">
+                        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 mt-6 pt-4 border-t border-border">
                             <button
                                 type="button"
                                 onClick={() => handleConfirmClose(false)}
-                                className="px-4 py-2 rounded-xl border border-white/10 text-slate-300 hover:text-white hover:bg-white/5 text-sm font-semibold transition-all"
+                                className="px-4 py-2.5 sm:py-2 rounded-xl border border-border text-foreground hover:bg-muted text-sm font-semibold transition-colors"
                             >
                                 {confirmState.cancelText}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => handleConfirmClose(true)}
-                                className={`px-4 py-2 rounded-xl text-sm font-semibold shadow-lg transition-all ${confirmStyles.btnClass}`}
+                                className={`px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold shadow-sm transition-colors ${confirmStyles.btnClass}`}
                             >
                                 {confirmState.confirmText}
                             </button>
@@ -193,43 +197,43 @@ export const DialogProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 </div>
             )}
 
-            {/* In-Site Alert Modal */}
             {alertState.isOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true">
                     <div
-                        className="fixed inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity animate-in fade-in"
+                        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm animate-backdrop-in"
                         onClick={handleAlertClose}
                     />
-                    <div
-                        className="relative w-full max-w-md rounded-2xl border border-white/10 p-6 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
-                        style={{ background: 'linear-gradient(145deg, #0d1b2a 0%, #0a1628 100%)' }}
-                    >
+                    <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-card text-card-foreground border border-border p-6 shadow-2xl overflow-hidden animate-sheet-up sm:animate-modal-in">
+                        <div className="sm:hidden flex justify-center -mt-2 mb-3">
+                            <span className="w-10 h-1 rounded-full bg-muted-foreground/30" />
+                        </div>
                         <button
                             type="button"
                             onClick={handleAlertClose}
-                            className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                            aria-label="Close dialog"
+                            className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                         >
                             <X className="w-4 h-4" />
                         </button>
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-start gap-4 pr-6">
                             <div className={`p-3 rounded-xl border shrink-0 ${alertStyles.badgeBg}`}>
                                 {alertStyles.icon}
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="text-lg font-bold text-white leading-tight">
+                                <h3 className="text-base font-bold text-foreground leading-tight">
                                     {alertState.title}
                                 </h3>
-                                <p className="text-slate-400 text-sm mt-2 leading-relaxed whitespace-pre-line">
+                                <p className="text-muted-foreground text-sm mt-2 leading-relaxed whitespace-pre-line">
                                     {alertState.message}
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end mt-6 pt-4 border-t border-white/5">
+                        <div className="flex items-center justify-end mt-6 pt-4 border-t border-border">
                             <button
                                 type="button"
                                 onClick={handleAlertClose}
-                                className={`px-5 py-2 rounded-xl text-sm font-semibold shadow-lg transition-all ${alertStyles.btnClass}`}
+                                className={`w-full sm:w-auto px-5 py-2.5 sm:py-2 rounded-xl text-sm font-semibold shadow-sm transition-colors ${alertStyles.btnClass}`}
                             >
                                 {alertState.buttonText}
                             </button>

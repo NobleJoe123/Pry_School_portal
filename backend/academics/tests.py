@@ -289,3 +289,97 @@ class AcademicSessionTests(APITestCase):
         self.assertEqual(len(results2), 1)
         self.assertEqual(results2[0]['id'], str(mat2.id))
 
+
+class AcademicsPermissionAndGradingTests(APITestCase):
+    def setUp(self):
+        from academics.models import ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore
+        from accounts.models import StudentProfile
+
+        self.year = AcademicYear.objects.create(
+            name="2026/2027", start_date="2026-09-01", end_date="2027-07-20", is_current=True
+        )
+        self.term = Term.objects.create(
+            academic_year=self.year, name="1st Term", start_date="2026-09-01", end_date="2026-12-15", is_current=True
+        )
+        self.level = ClassLevel.objects.create(name="Primary 2", numeric_level=2)
+        self.teacher_a = User.objects.create_user(
+            email="teach_a@test.com", username="teach_a", password="password123", role="teacher",
+            first_name="Teach", last_name="A"
+        )
+        self.teacher_b = User.objects.create_user(
+            email="teach_b@test.com", username="teach_b", password="password123", role="teacher",
+            first_name="Teach", last_name="B"
+        )
+        self.class_a = SchoolClass.objects.create(
+            name="Primary 2A", level=self.level, teacher=self.teacher_a, academic_year=self.year
+        )
+        self.subject = Subject.objects.create(name="Maths", code="MTH-PERM", level=self.level)
+        self.ass_type = AssessmentType.objects.create(name="CA 1", max_score=40, weight=40)
+        self.assessment = Assessment.objects.create(
+            name="CA 1", assessment_type=self.ass_type, school_class=self.class_a, subject=self.subject, term=self.term
+        )
+        self.student = User.objects.create_user(
+            email="stud_perm@test.com", username="stud_perm", password="password123", role="student",
+            first_name="Stud", last_name="Perm"
+        )
+        StudentProfile.objects.create(user=self.student, admission_number="ADM-PERM-1", current_class=self.class_a)
+        self.student2 = User.objects.create_user(
+            email="stud_perm2@test.com", username="stud_perm2", password="password123", role="student",
+            first_name="Stud2", last_name="Perm"
+        )
+        StudentProfile.objects.create(user=self.student2, admission_number="ADM-PERM-2", current_class=self.class_a)
+        self.parent = User.objects.create_user(
+            email="par_perm@test.com", username="par_perm", password="password123", role="parent",
+            first_name="Par", last_name="Perm"
+        )
+        self.score = StudentScore.objects.create(student=self.student, assessment=self.assessment, score_obtained=30)
+
+    def test_student_and_parent_cannot_write_academics_viewsets(self):
+        for actor in (self.student, self.parent):
+            self.client.force_authenticate(user=actor)
+            self.assertEqual(
+                self.client.post(reverse('classlevel-list'), {'name': 'Hack Level', 'numeric_level': 99}).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+            self.assertEqual(
+                self.client.post(reverse('subject-list'), {'name': 'Hack', 'code': 'HCK', 'level': self.level.id}).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+            self.assertEqual(
+                self.client.post(reverse('studentscore-list'), {
+                    'student': self.student.id, 'assessment': self.assessment.id, 'score_obtained': 40
+                }).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+            self.assertEqual(
+                self.client.post(reverse('studentscore-bulk-record'), {'school_class': self.class_a.id}).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+            self.assertEqual(
+                self.client.post(reverse('reportcard-list'), {
+                    'student': self.student.id, 'term': self.term.id, 'is_published': True
+                }).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+
+    def test_teacher_cannot_modify_another_teachers_class_score(self):
+        self.client.force_authenticate(user=self.teacher_b)
+        res_patch = self.client.patch(
+            reverse('studentscore-detail', kwargs={'pk': self.score.id}),
+            {'score_obtained': 39}
+        )
+        self.assertEqual(res_patch.status_code, status.HTTP_404_NOT_FOUND)
+        self.score.refresh_from_db()
+        self.assertEqual(self.score.score_obtained, 30)
+
+        res_post = self.client.post(reverse('studentscore-list'), {
+            'student': self.student2.id, 'assessment': self.assessment.id, 'score_obtained': 39
+        })
+        self.assertEqual(res_post.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_grading_scale_endpoint_returns_unified_scale(self):
+        res = self.client.get(reverse('grading_scale'))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['scale'][0]['grade'], 'A')
+        self.assertEqual(res.data['scale'][0]['min_score'], 75)
+

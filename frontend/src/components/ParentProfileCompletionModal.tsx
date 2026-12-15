@@ -1,10 +1,11 @@
 import { useState, useRef, useCallback } from 'react';
 import {
     Upload, X, CheckCircle, AlertCircle, Camera, FileText,
-    Phone, MapPin, Heart, Loader2, ShieldCheck,
+    Phone, MapPin, Heart, ShieldCheck,
 } from 'lucide-react';
 import { api, endpoints } from '../utils/api';
 import { useDialog } from '../context/DialogContext';
+import SkulifyLoader from './ui/SkulifyLoader';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -179,56 +180,49 @@ export default function ParentProfileCompletionModal({ onComplete }: Props) {
     };
 
     const inputClass = (field: keyof FieldErrors) =>
-        `w-full px-4 py-3 rounded-xl border text-white text-sm font-medium bg-white/[0.04] placeholder-slate-600 outline-none transition-all
-        ${errors[field] ? 'border-red-500/50 focus:border-red-400' : 'border-white/10 focus:border-sky-500/50 focus:bg-white/[0.06]'}`;
+        `w-full px-4 py-3 rounded-xl border text-foreground text-base sm:text-sm font-medium bg-background placeholder:text-muted-foreground/60 outline-none transition-colors
+        ${errors[field] ? 'border-destructive focus:border-destructive' : 'border-input focus:border-primary focus:ring-2 focus:ring-primary/20'}`;
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-            style={{ background: 'rgba(2, 6, 15, 0.95)', backdropFilter: 'blur(24px)' }}>
-
-            {/* Success State */}
+        <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/85 backdrop-blur-md">
             {done ? (
-                <div className="flex flex-col items-center gap-4 text-center animate-in zoom-in-95">
-                    <div className="w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-                        <CheckCircle size={40} className="text-emerald-400" />
+                <div className="flex flex-col items-center gap-4 text-center p-8 rounded-3xl bg-card border border-border">
+                    <div className="w-20 h-20 rounded-full bg-success/10 border border-success/25 flex items-center justify-center">
+                        <CheckCircle size={40} className="text-success" />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-black text-white">Profile Complete!</h2>
-                        <p className="text-slate-400 text-sm mt-1">Redirecting you to your dashboard…</p>
+                        <h2 className="text-2xl font-bold text-foreground">Profile Complete!</h2>
+                        <p className="text-muted-foreground text-sm mt-1">Redirecting you to your dashboard…</p>
                     </div>
                 </div>
             ) : (
-                <div className="w-full max-w-xl bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 max-h-[95vh] flex flex-col">
-                    {/* Header */}
-                    <div className="px-6 pt-6 pb-4 border-b border-white/5 shrink-0"
-                        style={{ background: 'linear-gradient(135deg, #0d1b2a, #070e1a)' }}>
+                <div className="w-full max-w-xl bg-card text-card-foreground border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+                    <div className="px-6 pt-6 pb-4 border-b border-border shrink-0 bg-muted/30">
                         <div className="flex items-center gap-3 mb-2">
-                            <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400">
+                            <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
                                 <ShieldCheck size={20} />
                             </div>
                             <div>
-                                <h1 className="text-white font-black text-lg leading-tight">Complete Your Profile</h1>
-                                <p className="text-slate-500 text-xs">Required before accessing your dashboard</p>
+                                <h1 className="text-foreground font-bold text-lg leading-tight">Complete Your Profile</h1>
+                                <p className="text-muted-foreground text-xs">Required before accessing your dashboard</p>
                             </div>
                         </div>
-                        <div className="mt-3 flex items-start gap-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2.5">
+                        <div className="mt-3 flex items-start gap-2 text-xs text-warning bg-warning/10 border border-warning/25 rounded-xl px-3 py-2.5">
                             <AlertCircle size={13} className="shrink-0 mt-0.5" />
-                            <span>Your profile must be verified by the school before you can access pupil information. Please provide accurate details and upload clear documents.</span>
+                            <span>Your profile must be verified by the school before you can access pupil information. Please upload clear documents.</span>
                         </div>
                     </div>
 
-                    {/* Form */}
                     <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
                         {errors.general && (
-                            <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-2">
+                            <div className="px-4 py-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-sm flex items-center gap-2">
                                 <AlertCircle size={14} /> {errors.general}
                             </div>
                         )}
 
-                        {/* Phone */}
                         <div className="space-y-1.5">
-                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                                <Phone size={10} /> Phone Number <span className="text-red-400">*</span>
+                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Phone size={11} /> Phone Number <span className="text-destructive">*</span>
                             </label>
                             <input
                                 type="tel"
@@ -237,32 +231,30 @@ export default function ParentProfileCompletionModal({ onComplete }: Props) {
                                 onChange={(e) => setPhone(e.target.value)}
                                 className={inputClass('phone')}
                             />
-                            {errors.phone && <p className="text-red-400 text-[10px] flex items-center gap-1"><AlertCircle size={10} />{errors.phone}</p>}
+                            {errors.phone && <p className="text-destructive text-xs flex items-center gap-1"><AlertCircle size={11} />{errors.phone}</p>}
                         </div>
 
-                        {/* Relationship */}
                         <div className="space-y-1.5">
-                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                                <Heart size={10} /> Relationship to Pupil <span className="text-red-400">*</span>
+                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Heart size={11} /> Relationship to Pupil <span className="text-destructive">*</span>
                             </label>
                             <select
                                 value={relationship}
                                 onChange={(e) => setRelationship(e.target.value)}
-                                className={`${inputClass('relationship_to_student')} appearance-none`}
+                                className={inputClass('relationship_to_student')}
                             >
-                                <option value="" disabled className="bg-slate-900">Select relationship…</option>
-                                <option value="father" className="bg-slate-900">Father</option>
-                                <option value="mother" className="bg-slate-900">Mother</option>
-                                <option value="guardian" className="bg-slate-900">Guardian</option>
-                                <option value="other" className="bg-slate-900">Other</option>
+                                <option value="" disabled>Select relationship…</option>
+                                <option value="father">Father</option>
+                                <option value="mother">Mother</option>
+                                <option value="guardian">Guardian</option>
+                                <option value="other">Other</option>
                             </select>
-                            {errors.relationship_to_student && <p className="text-red-400 text-[10px] flex items-center gap-1"><AlertCircle size={10} />{errors.relationship_to_student}</p>}
+                            {errors.relationship_to_student && <p className="text-destructive text-xs flex items-center gap-1"><AlertCircle size={11} />{errors.relationship_to_student}</p>}
                         </div>
 
-                        {/* Address */}
                         <div className="space-y-1.5">
-                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                                <MapPin size={10} /> Residential Address <span className="text-red-400">*</span>
+                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <MapPin size={11} /> Residential Address <span className="text-destructive">*</span>
                             </label>
                             <textarea
                                 rows={3}
@@ -271,16 +263,15 @@ export default function ParentProfileCompletionModal({ onComplete }: Props) {
                                 onChange={(e) => setAddress(e.target.value)}
                                 className={`${inputClass('address')} resize-none`}
                             />
-                            {errors.address && <p className="text-red-400 text-[10px] flex items-center gap-1"><AlertCircle size={10} />{errors.address}</p>}
+                            {errors.address && <p className="text-destructive text-xs flex items-center gap-1"><AlertCircle size={11} />{errors.address}</p>}
                         </div>
 
-                        {/* File Uploads */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FileDrop
                                 id="passport_photo"
                                 label="Parent Passport Photo"
-                                hint="Your passport-sized photo · JPG, PNG, or WEBP · max 3 MB"
-                                icon={<Camera size={10} />}
+                                hint="Your passport photo · JPG, PNG, or WEBP · max 3 MB"
+                                icon={<Camera size={11} />}
                                 accept="image/jpeg,image/png,image/webp"
                                 value={passportPhoto}
                                 error={errors.passport_photo}
@@ -290,7 +281,7 @@ export default function ParentProfileCompletionModal({ onComplete }: Props) {
                                 id="id_document"
                                 label="Ward's Birth Certificate"
                                 hint="Pupil's birth certificate · JPG, PNG, WEBP, or PDF · max 3 MB"
-                                icon={<FileText size={10} />}
+                                icon={<FileText size={11} />}
                                 accept="image/jpeg,image/png,image/webp,application/pdf"
                                 value={idDocument}
                                 error={errors.id_document}
@@ -299,21 +290,20 @@ export default function ParentProfileCompletionModal({ onComplete }: Props) {
                         </div>
                     </form>
 
-                    {/* Footer */}
-                    <div className="px-6 py-4 border-t border-white/5 shrink-0 bg-slate-950/50">
+                    <div className="px-6 py-4 border-t border-border shrink-0 bg-muted/30">
                         <button
                             type="button"
                             onClick={handleSubmit}
                             disabled={submitting}
-                            className="w-full py-3.5 bg-sky-500 hover:bg-sky-400 disabled:opacity-60 disabled:cursor-not-allowed text-sky-950 font-black text-sm rounded-xl transition-all shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2"
+                            className="w-full py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed text-primary-foreground font-semibold text-sm rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2"
                         >
                             {submitting ? (
-                                <><Loader2 size={16} className="animate-spin" /> Submitting…</>
+                                <SkulifyLoader size="xs" variant="inline" label="Submitting…" />
                             ) : (
-                                <><ShieldCheck size={16} /> Complete Profile & Access Dashboard</>
+                                <><ShieldCheck size={16} /> Complete Profile &amp; Access Dashboard</>
                             )}
                         </button>
-                        <p className="text-center text-slate-600 text-[10px] mt-3">
+                        <p className="text-center text-muted-foreground text-[11px] mt-2.5">
                             Your information is securely stored and only accessible to school administrators.
                         </p>
                     </div>

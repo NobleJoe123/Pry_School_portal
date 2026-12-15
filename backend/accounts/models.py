@@ -56,6 +56,47 @@ class User(AbstractBaseUser, PermissionsMixin):
     first_login_completed = models.BooleanField(default=False)
     last_seen = models.DateTimeField(blank=True, null=True)
 
+    # Multi-tenancy & Dynamic RBAC
+    school = models.ForeignKey(
+        'tenants.School',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='users',
+    )
+    school_role = models.ForeignKey(
+        'tenants.SchoolRole',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='users',
+    )
+    is_platform_admin = models.BooleanField(
+        default=False,
+        help_text='Grants access to the isolated Skulify Super Admin Console (port 5174).',
+    )
+
+    def get_effective_permissions(self):
+        """Return the list of RBAC permission codes granted to this user."""
+        from tenants.models import DEFAULT_PERMISSIONS
+        if self.is_platform_admin or self.is_superuser:
+            return [code for code, *_ in DEFAULT_PERMISSIONS]
+        if self.school_role_id:
+            return list(self.school_role.permissions.values_list('code', flat=True))
+        # Sensible backwards-compatible defaults when no custom SchoolRole is assigned yet
+        if self.role == 'admin' or self.is_staff:
+            return [code for code, *_ in DEFAULT_PERMISSIONS]
+        if self.role == 'teacher':
+            return ['students.view', 'scores.enter', 'reports.view', 'attendance.mark']
+        if self.role == 'parent':
+            return ['reports.view', 'finance.view']
+        return ['reports.view']
+
+    def has_school_permission(self, permission_code: str) -> bool:
+        if self.is_platform_admin or self.is_superuser:
+            return True
+        return permission_code in self.get_effective_permissions()
+
     @property
     def is_online(self):
         if self.last_seen:
@@ -136,6 +177,7 @@ class StudentProfile(models.Model):
     # Academic Info
     admission_date = models.DateField(default=timezone.now)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='active')
+    linking_pin = models.CharField(max_length=12, blank=True, null=True)
     
     # Timestamps
     created_at = models.DateTimeField(default=timezone.now)
@@ -147,6 +189,13 @@ class StudentProfile(models.Model):
             models.Index(fields=['admission_number']),
             models.Index(fields=['status']),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.linking_pin:
+            import secrets
+            alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+            self.linking_pin = ''.join(secrets.choice(alphabet) for _ in range(6))
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user.full_name} - {self.admission_number}"
@@ -258,6 +307,13 @@ class EnrollmentRequest(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(
+        'tenants.School',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='enrollment_requests',
+    )
     parent_first_name = models.CharField(max_length=150)
     parent_last_name = models.CharField(max_length=150)
     parent_email = models.EmailField()
@@ -265,9 +321,12 @@ class EnrollmentRequest(models.Model):
     parent_address = models.TextField()
     relationship_to_student = models.CharField(max_length=50)
     employment_details = models.TextField(blank=True, null=True)
-    password = models.CharField(max_length=128)
+    password = models.CharField(max_length=128, blank=True, default='')
     students_data = models.JSONField(default=list)
     parent_profile_photo = models.TextField(blank=True, null=True)
+    exam_date = models.DateField(null=True, blank=True)
+    exam_time = models.CharField(max_length=30, default='09:00 AM')
+    exam_hall = models.CharField(max_length=150, default='Anyi Primary School Main Examination Hall (Block A)')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     parent_user = models.ForeignKey(
         User,
@@ -305,6 +364,13 @@ class Notification(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(
+        'tenants.School',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='notifications',
+    )
     sender = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,

@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { api, endpoints } from '../utils/api';
+import { fetchGradingScale } from '../utils/helpers';
 import type { AcademicYear, Term } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -61,6 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             const [yearsRes, termsRes] = await Promise.all([
                 api.get<any>(endpoints.academics.years),
                 api.get<any>(endpoints.academics.terms),
+                fetchGradingScale(),
             ]);
             const years = getList<AcademicYear>(yearsRes);
             const terms = getList<Term>(termsRes);

@@ -14,9 +14,51 @@ export function getList<T>(res: any): T[] {
     return [];
 }
 
+import { api, endpoints } from './api';
+
+export interface GradingScaleItem {
+    grade: string;
+    min_score: number;
+    max_score: number;
+    remark: string;
+    color?: string;
+}
+
+const DEFAULT_GRADING_SCALE: GradingScaleItem[] = [
+    { grade: 'A', min_score: 75, max_score: 100, remark: 'Excellent', color: '#16a34a' },
+    { grade: 'B', min_score: 65, max_score: 74, remark: 'Good', color: '#2563eb' },
+    { grade: 'C', min_score: 55, max_score: 64, remark: 'Credit', color: '#7c3aed' },
+    { grade: 'D', min_score: 45, max_score: 54, remark: 'Pass', color: '#d97706' },
+    { grade: 'F', min_score: 0, max_score: 44, remark: 'Fail', color: '#dc2626' },
+];
+
+let _activeGradingScale: GradingScaleItem[] = DEFAULT_GRADING_SCALE;
+
+export function setGradingScale(scale: GradingScaleItem[]) {
+    if (Array.isArray(scale) && scale.length > 0) {
+        _activeGradingScale = [...scale].sort((a, b) => b.min_score - a.min_score);
+    }
+}
+
+export function getGradingScale(): GradingScaleItem[] {
+    return _activeGradingScale;
+}
+
+export async function fetchGradingScale(): Promise<GradingScaleItem[]> {
+    try {
+        const res = await api.get<{ scale?: GradingScaleItem[] }>(endpoints.academics.gradingScale, { skipAuth: true });
+        if (res?.scale && Array.isArray(res.scale) && res.scale.length > 0) {
+            setGradingScale(res.scale);
+        }
+    } catch {
+        // Keep unified fallback scale if network is unavailable
+    }
+    return _activeGradingScale;
+}
+
 /**
  * Unified grade calculator used across all portal pages.
- * Scale:
+ * Synced with backend UNIFIED_GRADING_SCALE:
  *   A: 75–100 (Excellent)
  *   B: 65–74  (Good)
  *   C: 55–64  (Credit)
@@ -24,11 +66,10 @@ export function getList<T>(res: any): T[] {
  *   F: < 45   (Fail)
  */
 export function calculateGrade(total: number): string {
-    if (total >= 75) return 'A';
-    if (total >= 65) return 'B';
-    if (total >= 55) return 'C';
-    if (total >= 45) return 'D';
-    return 'F';
+    for (const item of _activeGradingScale) {
+        if (total >= item.min_score) return item.grade;
+    }
+    return _activeGradingScale[_activeGradingScale.length - 1]?.grade || 'F';
 }
 
 /**
@@ -36,11 +77,10 @@ export function calculateGrade(total: number): string {
  * Aligned with the unified portal grading scale.
  */
 export function getGradeRemark(score: number): string {
-    if (score >= 75) return 'Excellent';
-    if (score >= 65) return 'Good';
-    if (score >= 55) return 'Credit';
-    if (score >= 45) return 'Pass';
-    return 'Fail';
+    for (const item of _activeGradingScale) {
+        if (score >= item.min_score) return item.remark;
+    }
+    return _activeGradingScale[_activeGradingScale.length - 1]?.remark || 'Fail';
 }
 
 /**

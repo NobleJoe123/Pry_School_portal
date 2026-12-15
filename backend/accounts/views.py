@@ -27,6 +27,7 @@ from .serializers import (
 )
 
 from .permissions import IsAdminOrReadOnly
+from .tasks import dispatch_portal_email
 
 
 # ── Per-endpoint throttle scopes ──────────────────────────────────────────────
@@ -56,10 +57,10 @@ REFRESH_COOKIE_NAME = 'refresh_token'
 
 COOKIE_SETTINGS = {
     'httponly': True,
-    'secure' : False,
+    'secure': not settings.DEBUG,
     'samesite': 'Lax',
     'max_age': 60 * 60 * 24 * 7, 
-    'path' : '/',
+    'path': '/',
 }
 
 class LoginView(APIView):
@@ -91,21 +92,14 @@ class LoginView(APIView):
             user = User.objects.filter(student_profile__admission_number__iexact=identifier).first()
 
         is_authenticated = False
-        if user:
-            if user.check_password(password):
-                is_authenticated = True
-            elif user.role == 'student' and hasattr(user, 'student_profile'):
-                adm_no = user.student_profile.admission_number
-                if password.strip().upper() == adm_no.strip().upper():
-                    is_authenticated = True
-                    user.set_password(password)
-                    user.save(update_fields=['password'])
+        if user and user.check_password(password):
+            is_authenticated = True
 
         if not is_authenticated:
             enrollment = EnrollmentRequest.objects.filter(parent_email__iexact=identifier).order_by('-created_at').first()
             if enrollment:
                 from django.contrib.auth.hashers import check_password
-                if check_password(password, enrollment.password):
+                if enrollment.password and check_password(password, enrollment.password):
                     if enrollment.status == 'pending':
                         return Response({
                             'pending_enrollment': True,
@@ -137,6 +131,8 @@ class LoginView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=['last_login'])
         
+        request.user = user
+
         response = Response({
             'user': UserSerializer(user, context={'request': request}).data,
             'access_token': access,
@@ -289,14 +285,18 @@ class ChangePasswordView(APIView):
 class CompleteFirstLoginView(APIView):
     """
     POST /api/auth/complete-first-login/
-    Set password for teacher's first login and complete onboarding
+    Set new username (optional for teachers, supported/recommended for parents)
+    and new password on first login to complete onboarding.
     """
     permission_classes = [IsAuthenticated]
     
     def post(self, request):
+        import re
         from django.contrib.auth.password_validation import validate_password
         from django.core.exceptions import ValidationError
         
+        user = request.user
+        new_username = request.data.get('username')
         new_password = request.data.get('new_password')
         confirm_password = request.data.get('confirm_password')
         
@@ -305,19 +305,31 @@ class CompleteFirstLoginView(APIView):
             
         if new_password != confirm_password:
             return Response({'error': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if user.role == 'parent' and (new_username is None or not str(new_username).strip()):
+            return Response({'error': 'Please choose a new username.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if new_username is not None:
+            cleaned_username = str(new_username).strip()
+            if len(cleaned_username) < 3:
+                return Response({'error': 'Username must be at least 3 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+            if not re.match(r'^[A-Za-z0-9._-]+$', cleaned_username):
+                return Response({'error': 'Username may only contain letters, numbers, dots, underscores, and hyphens.'}, status=status.HTTP_400_BAD_REQUEST)
+            if User.objects.filter(username__iexact=cleaned_username).exclude(pk=user.pk).exists():
+                return Response({'error': 'That username is already taken. Please choose another.'}, status=status.HTTP_400_BAD_REQUEST)
+            user.username = cleaned_username
             
         try:
-            validate_password(new_password, user=request.user)
+            validate_password(new_password, user=user)
         except ValidationError as e:
             return Response({'error': list(e.messages)[0]}, status=status.HTTP_400_BAD_REQUEST)
             
-        user = request.user
         user.set_password(new_password)
         user.first_login_completed = True
         user.save()
         
         return Response({
-            'message': 'Password updated successfully! First login completed.',
+            'message': 'Account setup completed successfully!',
             'user': UserSerializer(user, context={'request': request}).data
         }, status=status.HTTP_200_OK)
 
@@ -354,24 +366,20 @@ class ForgotPasswordView(APIView):
         otp = f"{random.randint(100000, 999999)}"
         PasswordResetToken.objects.create(user=user, token=otp)
 
-        # Send email (uses EMAIL_BACKEND from settings — console in dev)
-        try:
-            send_mail(
-                subject='Anyi Primary School – Password Reset Code',
-                message=(
-                    f"Hello {user.first_name},\n\n"
-                    f"Your password reset code is:\n\n"
-                    f"  {otp}\n\n"
-                    f"This code is valid for 15 minutes. Do not share it with anyone.\n\n"
-                    f"If you did not request this, please ignore this email.\n\n"
-                    f"— Anyi Primary School Portal"
-                ),
-                from_email=getattr(django_settings, 'DEFAULT_FROM_EMAIL', 'noreply@anyiprimaryschool.ng'),
-                recipient_list=[user.email],
-                fail_silently=True,
-            )
-        except Exception:
-            pass
+        # Send email asynchronously via Celery (with synchronous fallback)
+        school_name = getattr(getattr(user, 'school', None), 'name', None) or 'Skulify Academic Portal'
+        dispatch_portal_email(
+            subject=f'{school_name} – Password Reset Code',
+            message=(
+                f"Hello {user.first_name},\n\n"
+                f"Your password reset code is:\n\n"
+                f"  {otp}\n\n"
+                f"This code is valid for 15 minutes. Do not share it with anyone.\n\n"
+                f"If you did not request this, please ignore this email.\n\n"
+                f"— {school_name}"
+            ),
+            recipient_list=[user.email],
+        )
 
         return Response({
             'message': 'If this email is registered, a reset code has been sent.',
@@ -467,6 +475,14 @@ class StudentViewSet(viewsets.ModelViewSet):
         queryset = User.objects.filter(role='student').select_related(
             'student_profile', 'student_profile__parent', 'student_profile__current_class'
         )
+
+        # Strict tenant isolation when user belongs to a school
+        if getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            queryset = queryset.filter(school_id=user.school_id)
+        elif getattr(self.request, 'tenant', None) and (
+            self.request.headers.get('X-School-Slug') or self.request.GET.get('school')
+        ):
+            queryset = queryset.filter(school=self.request.tenant)
 
         if user.role == 'admin' or user.is_staff or user.is_superuser:
             pass  # Admin sees all students
@@ -802,20 +818,44 @@ class ParentViewSet(viewsets.ModelViewSet):
         linked_count = 0
         billed_fees_count = 0
         not_found = []
+        rejected = []
+        linking_pin = str(request.data.get('linking_pin', '')).strip().upper()
+
+        if user.role == 'parent' and not linking_pin:
+            return Response(
+                {'error': 'A valid Linking PIN is required to link a pupil to your account.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        import hmac
         from finance.services import bill_student_for_active_term
         for adm in admission_numbers:
             try:
                 student_profile = StudentProfile.objects.get(admission_number__iexact=adm)
+                if user.role == 'parent':
+                    if student_profile.parent_id and student_profile.parent_id != target_parent.id:
+                        rejected.append({'admission_number': adm, 'reason': 'Already linked to another parent account.'})
+                        continue
+                    expected_pin = (student_profile.linking_pin or '').strip().upper()
+                    if not expected_pin or not hmac.compare_digest(linking_pin, expected_pin):
+                        rejected.append({'admission_number': adm, 'reason': 'Invalid Linking PIN.'})
+                        continue
                 student_profile.parent = target_parent
                 student_profile.save()
                 linked_count += 1
                 billed_fees_count += bill_student_for_active_term(student_profile.user, actor=request.user)
             except StudentProfile.DoesNotExist:
                 not_found.append(adm)
-                
+
+        if user.role == 'parent' and linked_count == 0:
+            error_msg = rejected[0]['reason'] if rejected else 'Student not found with that admission number.'
+            err_status = status.HTTP_403_FORBIDDEN if rejected else status.HTTP_404_NOT_FOUND
+            return Response({'error': error_msg, 'rejected': rejected, 'not_found': not_found}, status=err_status)
+
         return Response({
             'message': f'Successfully linked {linked_count} student(s) ({billed_fees_count} fee invoices generated).',
             'not_found': not_found,
+            'rejected': rejected,
             'billed_fees_count': billed_fees_count
         })
 
@@ -1171,8 +1211,9 @@ def get_file_from_base64(base64_str, filename="passport.jpg"):
 
 from django.contrib.auth.hashers import make_password
 from rest_framework.decorators import action
+from tenants.mixins import TenantScopedViewSetMixin
 
-class EnrollmentRequestViewSet(viewsets.ModelViewSet):
+class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = EnrollmentRequest.objects.all()
     serializer_class = EnrollmentRequestSerializer
 
@@ -1187,10 +1228,53 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
         return super().get_throttles()
 
     def perform_create(self, serializer):
-        # Hash the password before saving
-        password = self.request.data.get('password')
-        hashed_password = make_password(password)
-        enrollment = serializer.save(password=hashed_password)
+        # Password is now optional at submission (admin generates temporary credentials upon approval)
+        raw_password = self.request.data.get('password')
+        hashed_password = make_password(raw_password) if raw_password else ''
+
+        school = getattr(self.request, 'tenant', None)
+        branding = getattr(school, 'branding', None) if school else None
+        school_name = school.name if school else 'Anyi Primary School'
+
+        scheduled_exam_date = timezone.localdate() + timedelta(days=7)
+        exam_time = getattr(branding, 'exam_time_default', None) or '09:00 AM'
+        exam_hall = getattr(branding, 'exam_hall_default', None) or f'{school_name} Main Examination Hall (Block A)'
+
+        save_kwargs = {
+            'password': hashed_password,
+            'exam_date': scheduled_exam_date,
+            'exam_time': exam_time,
+            'exam_hall': exam_hall,
+        }
+        if school:
+            save_kwargs['school'] = school
+        enrollment = serializer.save(**save_kwargs)
+
+        # Send Admission Enrolment Exam schedule email to parent
+        try:
+            pupils_list = "\n".join(
+                f"- {s.get('first_name', '')} {s.get('last_name', '')} ({s.get('class', 'Proposed Class N/A')})".strip()
+                for s in (enrollment.students_data or [])
+            ) or "- Enrolled Pupil"
+            exam_date_str = scheduled_exam_date.strftime('%A, %B %d, %Y')
+            exam_email_body = (
+                f"Dear {enrollment.parent_first_name} {enrollment.parent_last_name},\n\n"
+                f"Thank you for submitting an enrollment application at {school_name}.\n\n"
+                f"Your child/ward has been scheduled for the Admission Enrolment Exam exactly one week from registration:\n"
+                f"  Exam Date: {exam_date_str}\n"
+                f"  Exam Time: {exam_time}\n"
+                f"  Exam Hall: {exam_hall}\n\n"
+                f"Registered Pupil(s):\n{pupils_list}\n\n"
+                f"After the admission exam, school administration will complete your registration and email your temporary portal username, temporary password, and login link.\n\n"
+                f"Warm regards,\n{school_name} Admissions"
+            )
+            dispatch_portal_email(
+                subject=f"Admission Enrolment Exam Schedule - {school_name}",
+                message=exam_email_body,
+                recipient_list=[enrollment.parent_email],
+            )
+        except Exception as mail_err:
+            print(f"Error sending admission exam schedule email: {mail_err}")
         
         # Notify all admins of the new request!
         try:
@@ -1203,7 +1287,11 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
                         sender=None,
                         recipient=admin,
                         title="New Enrollment Request",
-                        message=f"A new enrollment request has been submitted by {enrollment.parent_first_name} {enrollment.parent_last_name} ({enrollment.parent_email}) for review.",
+                        message=(
+                            f"A new enrollment request has been submitted by {enrollment.parent_first_name} "
+                            f"{enrollment.parent_last_name} ({enrollment.parent_email}). "
+                            f"Admission Exam scheduled for {scheduled_exam_date.strftime('%b %d, %Y')} at {exam_time}."
+                        ),
                         category='enrollment',
                         audience='selected'
                     )
@@ -1219,23 +1307,43 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
         if enrollment.status != 'pending':
             return Response({'error': 'Can only approve pending requests.'}, status=400)
 
+        if User.objects.filter(email__iexact=enrollment.parent_email).exists():
+            return Response(
+                {'error': f'A user account with email {enrollment.parent_email} already exists.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        import re
+        import secrets
+        import string
+
+        # Generate unique temporary username and secure temporary password for parent
+        base_slug = re.sub(r'[^a-z0-9]', '', f"{enrollment.parent_first_name}{enrollment.parent_last_name}".lower())[:12] or 'parent'
+        temp_username = f"{base_slug}{secrets.randbelow(9000) + 1000}"
+        while User.objects.filter(username__iexact=temp_username).exists():
+            temp_username = f"{base_slug}{secrets.randbelow(9000) + 1000}"
+
+        pw_alphabet = ''.join(c for c in string.ascii_letters + string.digits if c not in '0OIl1')
+        temp_password = ''.join(secrets.choice(pw_alphabet) for _ in range(10))
+
         try:
             with transaction.atomic():
-                # 1. Create Parent User
+                # 1. Create Parent User with temporary credentials (must complete setup on first login)
                 parent_user = User(
                     email=enrollment.parent_email,
-                    username=enrollment.parent_email.split('@')[0],
+                    username=temp_username,
                     first_name=enrollment.parent_first_name,
                     last_name=enrollment.parent_last_name,
                     phone=enrollment.parent_phone,
                     address=enrollment.parent_address,
-                    role='parent'
+                    role='parent',
+                    first_login_completed=False,
                 )
                 if enrollment.parent_profile_photo:
                     parent_photo_file = get_file_from_base64(enrollment.parent_profile_photo, f"parent_{enrollment.id.hex[:6]}.jpg")
                     if parent_photo_file:
                         parent_user.profile_photo = parent_photo_file
-                parent_user.password = enrollment.password
+                parent_user.set_password(temp_password)
                 parent_user.save()
 
                 # 2. Create Parent Profile
@@ -1291,7 +1399,7 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
                     if class_name:
                         school_class = SchoolClass.objects.filter(name__icontains=class_name).first()
 
-                    StudentProfile.objects.create(
+                    student_profile = StudentProfile.objects.create(
                         user=student_user,
                         admission_number=admission_number,
                         parent=parent_user,
@@ -1315,6 +1423,7 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
 
                     created_students.append({
                         'admission_number': admission_number,
+                        'linking_pin': student_profile.linking_pin,
                         'student_name': f"{student_data.get('first_name')} {student_data.get('last_name')}"
                     })
 
@@ -1323,6 +1432,8 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
                 enrollment.approval_date = timezone.now()
                 enrollment.save()
 
+                login_url = f"{getattr(settings, 'FRONTEND_URL', 'http://localhost:5173').rstrip('/')}/login"
+
                 # Notify Parent
                 try:
                     from accounts.models import Notification
@@ -1330,51 +1441,62 @@ class EnrollmentRequestViewSet(viewsets.ModelViewSet):
                         sender=request.user,
                         recipient=parent_user,
                         title="Enrollment Approved",
-                        message="Welcome! Your enrollment request has been approved. Your parent account is now active and linked to your children.",
+                        message="Welcome! Your enrollment request has been approved. Please complete your account setup and update your username and password.",
                         category='enrollment',
                         audience='selected'
                     )
                 except Exception as e:
                     print(f"Error sending enrollment approval notification: {e}")
 
-                # Send approval email to Parent
+                # Send approval email to Parent with temporary username, temporary password, and login link
                 try:
-                    pupil_details = "\n".join([f"- {s['student_name']} (Admission No: {s['admission_number']})" for s in created_students])
+                    school_name = getattr(getattr(enrollment, 'school', None), 'name', None) or 'Anyi Primary School'
+                    pupil_details = "\n".join([
+                        f"- {s['student_name']} (Admission No: {s['admission_number']} | Linking PIN: {s['linking_pin']})"
+                        for s in created_students
+                    ])
                     email_body = (
                         f"Dear {parent_user.full_name},\n\n"
-                        f"Congratulations! Your enrollment request has been approved.\n\n"
-                        f"Your parent account is now active:\n"
-                        f"Username/Email: {parent_user.email}\n\n"
+                        f"Congratulations! Following the Admission Enrolment Exam, your child's enrollment has been approved and registered at {school_name}.\n\n"
+                        f"Your Temporary Parent Portal Credentials:\n"
+                        f"  Login Link: {login_url}\n"
+                        f"  Temporary Username: {temp_username}\n"
+                        f"  Temporary Password: {temp_password}\n\n"
+                        f"Important: When you sign in for the first time, you will be asked to change your username and create a new password before entering your dashboard.\n\n"
                         f"Enrolled Pupils & Admission Numbers:\n"
                         f"{pupil_details}\n\n"
-                        f"Pupils can also log into the portal using their Admission Number as both username and default password.\n\n"
-                        f"Warm regards,\nSchool Administration"
+                        f"Pupils can also log into the student portal using their Admission Number.\n\n"
+                        f"Warm regards,\n{school_name} Administration"
                     )
-                    send_mail(
-                        subject="Enrollment Approved - Welcome to the Portal",
+                    dispatch_portal_email(
+                        subject=f"Enrollment Approved - {school_name} Portal Credentials",
                         message=email_body,
-                        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@school.local'),
                         recipient_list=[parent_user.email],
-                        fail_silently=True,
                     )
                 except Exception as mail_err:
                     print(f"Error sending enrollment approval email: {mail_err}")
 
-                # Print admission numbers to terminal for local development
+                # Print temporary credentials & admission numbers to terminal for local development
                 print("\n" + "="*70)
                 print(f"ENROLLMENT APPROVED")
                 print(f"Parent Email: {parent_user.email}")
+                print(f"Temporary Username: {temp_username}")
+                print(f"Temporary Password: {temp_password}")
+                print(f"Login URL: {login_url}")
                 print(f"Parent Name: {parent_user.full_name}")
                 print(f"Approval Date: {enrollment.approval_date.strftime('%Y-%m-%d %H:%M:%S')}")
                 print("-"*70)
                 for idx, student in enumerate(created_students, 1):
                     print(f"Student {idx}: {student['student_name']}")
-                    print(f"  Admission Number: {student['admission_number']}")
+                    print(f"  Admission Number: {student['admission_number']} (PIN: {student['linking_pin']})")
                 print("="*70 + "\n")
 
                 return Response({
                     'message': 'Enrollment approved.',
                     'parent_email': parent_user.email,
+                    'temporary_username': temp_username,
+                    'temporary_password': temp_password,
+                    'login_url': login_url,
                     'students': created_students
                 })
         except Exception as e:
@@ -1438,10 +1560,16 @@ def parent_enrollment_status(request):
 @permission_classes([IsAuthenticated])
 def get_student_by_admission_number(request):
     """
-    GET /api/auth/student-by-admission/?admission_number=ADM2026XXXXX
-    Get student details by admission number for confirmation display
+    GET /api/auth/student-by-admission/?admission_number=ADM2026XXXXX&linking_pin=XXXXXX
+    Get student details by admission number for confirmation display.
+    Parents must supply a matching linking_pin and cannot view pupils already linked to another parent.
     """
+    user = request.user
+    if getattr(user, 'role', None) not in ('admin', 'parent') and not user.is_staff:
+        return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
     admission_number = request.query_params.get('admission_number', '').strip()
+    linking_pin = request.query_params.get('linking_pin', '').strip().upper()
 
     if not admission_number:
         return Response(
@@ -1453,6 +1581,20 @@ def get_student_by_admission_number(request):
         student_profile = StudentProfile.objects.select_related('user', 'current_class').get(
             admission_number__iexact=admission_number
         )
+
+        if user.role == 'parent':
+            if student_profile.parent_id and student_profile.parent_id != user.id:
+                return Response(
+                    {'error': 'This pupil is already linked to another parent account.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            import hmac
+            expected_pin = (student_profile.linking_pin or '').strip().upper()
+            if not linking_pin or not expected_pin or not hmac.compare_digest(linking_pin, expected_pin):
+                return Response(
+                    {'error': 'Valid linking_pin is required to look up this pupil.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
 
         return Response({
             'id': str(student_profile.id),

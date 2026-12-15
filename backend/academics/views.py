@@ -1,9 +1,12 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAdminUser, BasePermission, SAFE_METHODS
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
+from accounts.permissions import IsAdminOrReadOnly, IsTeacherOrAdminWrite
+from tenants.mixins import TenantScopedViewSetMixin
 from .models import AcademicYear, Term, ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore, ReportCard, SchoolEvent, LessonMaterial, BehaviorNote
 from .serializers import (
     AcademicYearSerializer, TermSerializer,
@@ -426,15 +429,15 @@ class TermViewSet(viewsets.ModelViewSet):
             'notifications_sent': notifications_count
         }, status=status.HTTP_200_OK)
 
-class ClassLevelViewSet(viewsets.ModelViewSet):
+class ClassLevelViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = ClassLevel.objects.all()
     serializer_class = ClassLevelSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
-class SchoolClassViewSet(viewsets.ModelViewSet):
+class SchoolClassViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = SchoolClass.objects.all()
     serializer_class = SchoolClassSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -444,25 +447,50 @@ class SchoolClassViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(teacher=user)
         return queryset
 
-class SubjectViewSet(viewsets.ModelViewSet):
+class SubjectViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = Subject.objects.all()
     serializer_class = SubjectSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
 class AssessmentTypeViewSet(viewsets.ModelViewSet):
     queryset = AssessmentType.objects.all()
     serializer_class = AssessmentTypeSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
 class AssessmentViewSet(viewsets.ModelViewSet):
     queryset = Assessment.objects.all()
     serializer_class = AssessmentSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
 class StudentScoreViewSet(viewsets.ModelViewSet):
     queryset = StudentScore.objects.all()
     serializer_class = StudentScoreSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsTeacherOrAdminWrite]
+
+    def _assert_can_modify_assessment(self, user, assessment):
+        if getattr(user, 'role', None) == 'admin' or user.is_staff:
+            return
+        if getattr(user, 'role', None) == 'teacher' and assessment.school_class.teacher_id == user.id:
+            return
+        raise PermissionDenied("You do not have permission to modify scores for this class.")
+
+    def perform_create(self, serializer):
+        assessment = serializer.validated_data.get('assessment')
+        if assessment:
+            self._assert_can_modify_assessment(self.request.user, assessment)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        self._assert_can_modify_assessment(self.request.user, instance.assessment)
+        next_assessment = serializer.validated_data.get('assessment')
+        if next_assessment and next_assessment != instance.assessment:
+            self._assert_can_modify_assessment(self.request.user, next_assessment)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_modify_assessment(self.request.user, instance.assessment)
+        instance.delete()
 
     def get_queryset(self):
         user = self.request.user
@@ -520,6 +548,9 @@ class StudentScoreViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def bulk_record(self, request):
+        if getattr(request.user, 'role', None) not in ('admin', 'teacher') and not request.user.is_staff:
+            return Response({'error': 'Only teachers and administrators can record scores.'}, status=status.HTTP_403_FORBIDDEN)
+
         data = request.data
         class_id = data.get('school_class')
         
@@ -668,7 +699,15 @@ def send_report_card_notifications(report_card, user, is_new=False, was_publishe
 class ReportCardViewSet(viewsets.ModelViewSet):
     queryset = ReportCard.objects.all()
     serializer_class = ReportCardSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsTeacherOrAdminWrite]
+
+    def _assert_teacher_owns_student_class(self, user, student):
+        if getattr(user, 'role', None) == 'admin' or user.is_staff:
+            return
+        profile = getattr(student, 'student_profile', None)
+        if getattr(user, 'role', None) == 'teacher' and profile and profile.current_class and profile.current_class.teacher_id == user.id:
+            return
+        raise PermissionDenied("You do not have permission to modify report cards for this pupil.")
 
     def get_queryset(self):
         user = self.request.user
@@ -696,14 +735,23 @@ class ReportCardViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
+        student = serializer.validated_data.get('student')
+        if student:
+            self._assert_teacher_owns_student_class(self.request.user, student)
         report_card = serializer.save()
         send_report_card_notifications(report_card, self.request.user, is_new=True, was_published=False)
 
     def perform_update(self, serializer):
         old_instance = self.get_object()
+        self._assert_teacher_owns_student_class(self.request.user, old_instance.student)
         was_published = old_instance.is_published
         report_card = serializer.save()
         send_report_card_notifications(report_card, self.request.user, is_new=False, was_published=was_published)
+
+    def perform_destroy(self, instance):
+        if getattr(self.request.user, 'role', None) != 'admin' and not self.request.user.is_staff:
+            raise PermissionDenied("Only administrators can delete report cards.")
+        instance.delete()
 
     @action(detail=False, methods=['post'])
     def bulk_comment_and_publish(self, request):
@@ -749,7 +797,7 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
         'teacher', 'school_class', 'subject', 'term', 'term__academic_year'
     ).all()
     serializer_class = LessonMaterialSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsTeacherOrAdminWrite]
 
     def get_queryset(self):
         qs  = super().get_queryset()
@@ -840,7 +888,7 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
 class SchoolEventViewSet(viewsets.ModelViewSet):
     queryset = SchoolEvent.objects.all()
     serializer_class = SchoolEventSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
         queryset = super().get_queryset()

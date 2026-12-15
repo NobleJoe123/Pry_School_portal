@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 210 40% 98%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 221 83% 53%;
+  --primary-foreground: 210 40% 98%;
+  --success: 160 84% 39%;
+  --success-foreground: 0 0% 100%;
+  --warning: 38 92% 50%;
+  --warning-foreground: 222 47% 11%;
+  --destructive: 347 77% 50%;
+  --destructive-foreground: 210 40% 98%;
+  --muted: 214 32% 91%;
+  --muted-foreground: 215 16% 47%;
+  --border: 214 32% 88%;
+  --input: 214 32% 86%;
+  --ring: 221 83% 53%;
+}
+
+.dark {
+  --background: 222 47% 7%;
+  --foreground: 210 40% 98%;
+  --card: 222 42% 10.5%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222 42% 11%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 222 47% 11%;
+  --success: 160 84% 44%;
+  --success-foreground: 222 47% 11%;
+  --warning: 38 92% 55%;
+  --warning-foreground: 222 47% 11%;
+  --destructive: 350 89% 60%;
+  --destructive-foreground: 210 40% 98%;
+  --muted: 217 33% 16%;
+  --muted-foreground: 215 20% 65%;
+  --border: 217 30% 18%;
+  --input: 217 30% 20%;
+  --ring: 217 91% 60%;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.glass {
+  background: hsl(var(--card) / 0.8);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.auth-glass {
+  background: hsl(var(--card) / 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+@keyframes skulify-orbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes skulify-orbit-reverse {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes skulify-emblem-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.96; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+.animate-skulify-orbit {
+  animation: skulify-orbit 1.4s linear infinite;
+}
+
+.animate-skulify-orbit-reverse {
+  animation: skulify-orbit-reverse 2.2s linear infinite;
+}
+
+.animate-skulify-pulse {
+  animation: skulify-emblem-pulse 2s ease-in-out infinite;
+}
+
+@keyframes skulify-fade-up {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes skulify-modal-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes skulify-tab-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes skulify-orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(16px, -14px, 0) scale(1.06); }
+}
+
+.animate-fade-up { animation: skulify-fade-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-modal-in { animation: skulify-modal-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-tab-in { animation: skulify-tab-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-route-in { animation: skulify-fade-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-orb-drift { animation: skulify-orb-drift 11s ease-in-out infinite; }
+
+.stagger-1 { animation-delay: 40ms; }
+.stagger-2 { animation-delay: 80ms; }
+.stagger-3 { animation-delay: 120ms; }
+.stagger-4 { animation-delay: 160ms; }
+
+.hover-lift {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 200ms ease;
+}
+
+.hover-lift:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 14px 32px -12px hsl(var(--primary) / 0.18);
+}
+
+.btn-press {
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease;
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, .animate-modal-in, .animate-tab-in, .animate-route-in, .animate-orb-drift {
+    animation: none !important;
+  }
+  .hover-lift, .btn-press { transition: none !important; }
+  .hover-lift:hover, .btn-press:active { transform: none !important; }
+}

@@ -1,10 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck, ArrowLeft, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { useTenant } from '../context/TenantContext';
+import SkulifyLogo from '../components/ui/SkulifyLogo';
+import SkulifyLoader from '../components/ui/SkulifyLoader';
 
 export default function AdminLogin() {
   const { login } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const { tenant } = useTenant();
   const navigate = useNavigate();
 
   const [identifier, setIdentifier] = useState('');
@@ -21,7 +27,7 @@ export default function AdminLogin() {
     try {
       const result = await login({ identifier, password });
       if (result.user.role !== 'admin') {
-          throw new Error('Access denied. This portal is for administrators only.');
+        throw new Error('Access denied. This portal is for school administrators only.');
       }
       navigate('/dashboard', { replace: true });
     } catch (err: unknown) {
@@ -32,56 +38,75 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f172a] flex items-center justify-center p-6">
-      <div className="absolute inset-0 opacity-[0.03] pointer-events-none"
-        style={{
-          backgroundImage: `radial-gradient(#ffffff 1px, transparent 1px)`,
-          backgroundSize: '24px 24px',
-        }} />
+    <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-5 relative overflow-hidden">
+      <div className="ambient-orb animate-orb-drift pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-primary/15 blur-3xl" />
+      <div className="ambient-orb animate-glow-pulse pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-success/15 blur-3xl" />
+
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label="Toggle theme"
+        className="absolute top-4 right-4 p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground z-20"
+      >
+        {isDark ? <Sun size={16} /> : <Moon size={16} />}
+      </button>
 
       <div className="w-full max-w-md relative z-10">
-        <div className="text-center mb-8">
-            <Link to="/login" className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-300 text-xs transition-colors mb-6">
-                <ArrowLeft size={14} /> Back to User Login
-            </Link>
-            <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <ShieldCheck size={32} className="text-amber-500" />
-            </div>
-            <h1 className="text-2xl font-black text-white tracking-tight">Admin Portal</h1>
-            <p className="text-slate-400 text-sm mt-1">Authorized Personnel Only</p>
+        <div className="text-center mb-7">
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground text-xs font-medium transition-colors mb-5"
+          >
+            <ArrowLeft size={14} /> Back to User Login
+          </Link>
+          <div className="flex justify-center mb-3">
+            <SkulifyLogo size={42} subtitle={`${tenant.name} · Admin Portal`} />
+          </div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mt-2">
+            <ShieldCheck size={14} /> Authorized Administration Only
+          </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-xl">
-          <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="auth-glass rounded-3xl p-6 sm:p-8 animate-modal-in">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Username or Email</label>
+              <label htmlFor="admin-identifier" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+                Username or Email
+              </label>
               <input
+                id="admin-identifier"
+                name="username"
                 type="text"
+                autoComplete="username"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="admin_id"
-                className="w-full px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all"
+                placeholder="admin@school.edu.ng"
+                className="w-full px-4 py-3 rounded-xl bg-card border border-input text-foreground text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
               />
             </div>
 
             <div>
-              <div className="flex justify-between mb-2">
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Password</label>
-              </div>
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+                Password
+              </label>
               <div className="relative">
                 <input
+                  id="admin-password"
+                  name="password"
                   type={showPw ? 'text' : 'password'}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all"
+                  className="w-full px-4 py-3 pr-12 rounded-xl bg-card border border-input text-foreground text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw(!showPw)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -89,7 +114,7 @@ export default function AdminLogin() {
             </div>
 
             {error && (
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+              <div className="p-3.5 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium">
                 {error}
               </div>
             )}
@@ -97,15 +122,15 @@ export default function AdminLogin() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
+              className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
             >
-              {loading ? 'Authenticating...' : 'Access Dashboard'}
+              {loading ? <SkulifyLoader size="xs" variant="inline" label="Authenticating..." /> : 'Access Admin Dashboard'}
             </button>
           </form>
         </div>
 
-        <p className="text-center text-slate-600 text-[10px] mt-8 uppercase tracking-[0.2em]">
-          Secure Infrastructure &copy; {new Date().getFullYear()}
+        <p className="text-center text-muted-foreground text-[11px] mt-6">
+          {tenant.platformName} · &copy; {new Date().getFullYear()}
         </p>
       </div>
     </div>

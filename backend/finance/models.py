@@ -6,6 +6,7 @@ from academics.models import Term, ClassLevel
 
 class FeeType(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='fee_types')
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True, null=True)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
@@ -21,6 +22,7 @@ class StudentFee(models.Model):
         ('outstanding', 'Outstanding'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='student_fees')
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 

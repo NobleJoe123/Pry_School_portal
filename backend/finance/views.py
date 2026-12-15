@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import json
 import logging
 from decimal import Decimal
 import requests
@@ -6,9 +9,11 @@ from django.db import transaction
 from django.db.models import Sum, Q, Count
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status
+from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from tenants.mixins import TenantScopedViewSetMixin
 
 from .models import FeeType, StudentFee, PaymentRecord, Payroll, PayrollAuditLog
 from .serializers import (
@@ -52,7 +57,7 @@ def log_payroll_action(payroll, user, action, previous_value=None, updated_value
     )
 
 
-class FeeTypeViewSet(viewsets.ModelViewSet):
+class FeeTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = FeeType.objects.all()
     serializer_class = FeeTypeSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -67,7 +72,11 @@ class FeeTypeViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if not can_manage_finance(self.request.user):
             raise PermissionDenied("Only finance managers and administrators can create fee types.")
-        serializer.save()
+        school = self.get_active_school()
+        if school:
+            serializer.save(school=school)
+        else:
+            serializer.save()
 
     def perform_update(self, serializer):
         if not can_manage_finance(self.request.user):
@@ -80,7 +89,7 @@ class FeeTypeViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
-class StudentFeeViewSet(viewsets.ModelViewSet):
+class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = StudentFee.objects.select_related('student', 'fee_type', 'term').all()
     serializer_class = StudentFeeSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -1418,3 +1427,81 @@ class PayrollViewSet(viewsets.ModelViewSet):
             )
         except Exception as exc:
             logger.warning(f"Error sending payroll notification to {payroll.teacher_id}: {exc}")
+
+
+class PaystackWebhookView(APIView):
+    """
+    POST /api/finance/paystack/webhook/
+    Server-to-server Paystack webhook for asynchronous payment confirmation.
+    Verifies X-Paystack-Signature (HMAC-SHA512) and idempotently records `charge.success`.
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        paystack_key = getattr(settings, 'PAYSTACK_SECRET_KEY', '')
+        if not paystack_key:
+            return Response({'error': 'Paystack gateway is not configured.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        signature = request.META.get('HTTP_X_PAYSTACK_SIGNATURE', '')
+        if not signature:
+            return Response({'error': 'Missing Paystack signature.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        raw_body = request.body
+        expected_sig = hmac.new(
+            paystack_key.encode('utf-8'),
+            raw_body,
+            hashlib.sha512
+        ).hexdigest()
+
+        if not hmac.compare_digest(expected_sig, signature):
+            logger.warning("Paystack webhook received with invalid signature.")
+            return Response({'error': 'Invalid signature.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        try:
+            payload = json.loads(raw_body.decode('utf-8'))
+        except (ValueError, UnicodeDecodeError):
+            return Response({'error': 'Invalid JSON payload.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        event = payload.get('event')
+        if event != 'charge.success':
+            return Response({'status': 'ignored', 'event': event}, status=status.HTTP_200_OK)
+
+        data = payload.get('data') or {}
+        if data.get('status') != 'success':
+            return Response({'status': 'ignored', 'reason': 'non-success charge'}, status=status.HTTP_200_OK)
+
+        reference = (data.get('reference') or '').strip()
+        if not reference:
+            return Response({'error': 'Missing transaction reference.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if PaymentRecord.objects.filter(transaction_id=reference).exists():
+            return Response({'status': 'already_processed', 'reference': reference}, status=status.HTTP_200_OK)
+
+        metadata = data.get('metadata') or {}
+        fee_id = metadata.get('student_fee_id')
+        if not fee_id:
+            logger.warning(f"Paystack webhook missing student_fee_id in metadata for ref {reference}.")
+            return Response({'error': 'Missing student_fee_id in metadata.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            student_fee = StudentFee.objects.get(id=fee_id)
+        except StudentFee.DoesNotExist:
+            logger.warning(f"Paystack webhook student_fee {fee_id} not found for ref {reference}.")
+            return Response({'error': 'Student fee not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            amount_kobo = data.get('amount')
+            amount = Decimal(str(amount_kobo)) / Decimal('100')
+            student_fee.apply_payment(
+                amount=amount,
+                payment_method='online',
+                transaction_id=reference,
+                actor=None,
+                is_confirmed=False,
+            )
+        except Exception as exc:
+            logger.warning(f"Paystack webhook failed applying payment ref {reference}: {exc}")
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({'status': 'recorded', 'reference': reference}, status=status.HTTP_200_OK)

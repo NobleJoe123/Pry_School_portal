@@ -14,6 +14,12 @@ class UserSerializer(serializers.ModelSerializer):
     first_login_completed = serializers.BooleanField(read_only=True)
     role = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    school_id = serializers.UUIDField(read_only=True)
+    school_slug = serializers.CharField(source='school.slug', read_only=True, default=None)
+    school_role_id = serializers.UUIDField(read_only=True)
+    school_role_name = serializers.CharField(source='school_role.name', read_only=True, default=None)
+    is_platform_admin = serializers.BooleanField(read_only=True)
+    permissions = serializers.SerializerMethodField()
     
     class Meta:
         model = User
@@ -21,13 +27,21 @@ class UserSerializer(serializers.ModelSerializer):
             'id', 'username', 'email', 'first_name', 'middle_name', 'last_name',
             'full_name', 'role', 'phone', 'date_of_birth', 'address',
             'profile_photo_url', 'is_active', 'date_joined', 'children',
-            'is_online', 'last_seen', 'first_login_completed'
+            'is_online', 'last_seen', 'first_login_completed',
+            'school_id', 'school_slug', 'school_role_id', 'school_role_name',
+            'is_platform_admin', 'permissions',
         ]
         read_only_fields = [
             'id', 'role', 'is_active', 'date_joined', 'is_online',
-            'last_seen', 'first_login_completed'
+            'last_seen', 'first_login_completed', 'school_id', 'school_slug',
+            'school_role_id', 'school_role_name', 'is_platform_admin', 'permissions',
         ]
     
+    def get_permissions(self, obj):
+        if hasattr(obj, 'get_effective_permissions'):
+            return obj.get_effective_permissions()
+        return []
+
     def get_profile_photo_url(self, obj):
         if obj.profile_photo:
             return obj.profile_photo.url
@@ -38,13 +52,14 @@ class UserSerializer(serializers.ModelSerializer):
             children = obj.children.all()
             request = self.context.get('request')
             req_user = getattr(request, 'user', None) if request else None
-            is_admin = req_user and (req_user.role == 'admin' or req_user.is_staff or req_user.is_superuser)
-            is_parent_self = req_user and req_user.id == obj.id
+            is_authenticated = bool(req_user and getattr(req_user, 'is_authenticated', False))
+            is_admin = is_authenticated and (getattr(req_user, 'role', None) == 'admin' or getattr(req_user, 'is_staff', False) or getattr(req_user, 'is_superuser', False))
+            is_parent_self = is_authenticated and req_user.id == obj.id
 
             result = []
             for child in children:
                 is_class_teacher = (
-                    req_user and req_user.role == 'teacher' and
+                    is_authenticated and getattr(req_user, 'role', None) == 'teacher' and
                     child.current_class_id and
                     getattr(child.current_class, 'teacher_id', None) == req_user.id
                 )
@@ -176,6 +191,8 @@ class StudentProfileSerializer(serializers.ModelSerializer):
                 instance.current_class_id and 
                 getattr(instance.current_class, 'teacher_id', None) == user.id
             )
+            if not is_admin:
+                representation.pop('linking_pin', None)
             if not (is_admin or is_parent or is_student_self or is_class_teacher):
                 representation.pop('medical_conditions', None)
                 representation.pop('emergency_contact_phone', None)
@@ -183,6 +200,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
                 representation.pop('emergency_contact_relationship', None)
                 representation.pop('birth_certificate_url', None)
         elif not user or not user.is_authenticated:
+            representation.pop('linking_pin', None)
             representation.pop('medical_conditions', None)
             representation.pop('emergency_contact_phone', None)
             representation.pop('emergency_contact_name', None)
@@ -206,8 +224,9 @@ class TeacherProfileSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         request = self.context.get('request')
         user = getattr(request, 'user', None) if request else None
-        is_admin = user and (user.role == 'admin' or user.is_staff or user.is_superuser)
-        is_self = user and user.id == instance.user_id
+        is_authenticated = bool(user and getattr(user, 'is_authenticated', False))
+        is_admin = is_authenticated and (getattr(user, 'role', None) == 'admin' or getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
+        is_self = is_authenticated and user.id == instance.user_id
         if not (is_admin or is_self):
             data.pop('monthly_salary', None)
             data.pop('emergency_contact_name', None)
@@ -505,12 +524,13 @@ class TeacherListSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         request = self.context.get('request')
         user = getattr(request, 'user', None) if request else None
-        is_admin = user and (user.role == 'admin' or user.is_staff or user.is_superuser)
-        is_self = user and user.id == instance.id
+        is_authenticated = bool(user and getattr(user, 'is_authenticated', False))
+        is_admin = is_authenticated and (getattr(user, 'role', None) == 'admin' or getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
+        is_self = is_authenticated and user.id == instance.id
         if not (is_admin or is_self):
             data.pop('address', None)
             data.pop('date_of_birth', None)
-            if user and user.role in ('student', 'parent'):
+            if is_authenticated and getattr(user, 'role', None) in ('student', 'parent'):
                 data.pop('phone', None)
         return data
         
@@ -845,8 +865,9 @@ class EnrollmentRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = EnrollmentRequest
         fields = '__all__'
+        read_only_fields = ['id', 'status', 'parent_user', 'approval_date', 'exam_date', 'exam_time', 'exam_hall', 'created_at', 'updated_at']
         extra_kwargs = {
-            'password': {'write_only': True}
+            'password': {'write_only': True, 'required': False, 'allow_blank': True}
         }
 
 

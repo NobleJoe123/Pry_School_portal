@@ -12,6 +12,7 @@ class StudentAttendance(models.Model):
         ('excused', 'Excused'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='student_attendance')
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
@@ -70,6 +71,7 @@ class TeacherAttendance(models.Model):
         ('on_leave', 'On Leave'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='teacher_attendance')
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 

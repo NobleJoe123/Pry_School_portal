@@ -41,14 +41,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         setOnAuthFailure(() => {
+            localStorage.removeItem('skulify_has_session');
             setUser(null);
             setIsLoading(false);
         });
 
         const restoreSession = async () => {
+            // Avoid noisy 401 refresh calls on public pages when user has no active session flag
+            const path = typeof window !== 'undefined' ? window.location.pathname : '';
+            const isPublicPath =
+                path === '/' ||
+                path === '/login' ||
+                path === '/admin/login' ||
+                path === '/forgot-password' ||
+                path.startsWith('/enrol') ||
+                path.startsWith('/register');
+            const hasSessionFlag = localStorage.getItem('skulify_has_session') === '1';
+            if (isPublicPath && !hasSessionFlag) {
+                setIsLoading(false);
+                return;
+            }
+
             try {
                 const token = await refreshAccessToken();
                 if (!token) {
+                    localStorage.removeItem('skulify_has_session');
                     setUser(null);
                     setIsLoading(false);
                     return;
@@ -56,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 const data = await api.get<{ user: User }>(endpoints.auth.profile);
                 setUser(data.user);
             } catch {
+                localStorage.removeItem('skulify_has_session');
                 setUser(null);
 
             } finally {
@@ -85,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         AccessToken.set(data.access_token);
+        localStorage.setItem('skulify_has_session', '1');
         setUser(data.user);
 
         // For parent users, check enrollment status
@@ -112,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         } finally {
             AccessToken.clear();
+            localStorage.removeItem('skulify_has_session');
             setUser(null);
 
         }
