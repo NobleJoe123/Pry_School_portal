@@ -1,106 +1,95 @@
-# Primary Portal - School Management System
+# Skulify Academic Portal
+
+A production-ready, **multi-tenant School Management System (SaaS)** built with **Django 5 + DRF**, **React 19 + TypeScript + Vite**, **PostgreSQL**, **Redis + Celery**, and **Docker**.
+
+> **Full Feature Documentation:** See the [`docs/`](./docs/README.md) directory for detailed architecture, feature guides, UI/UX standards, and deployment runbooks.
+
+---
+
+## Services & Ports (Local Development)
+
+| Service | Container | URL / Port | Description |
+| :--- | :--- | :--- | :--- |
+| **School Portal (SPA)** | `primary_portal_frontend` | `http://localhost:5173` | Landing page + Admin, Teacher, Parent & Pupil portals |
+| **Super Admin Console** | `primary_portal_superadmin` | `http://localhost:5174` | Isolated SaaS Control Plane (schools, branding, RBAC) |
+| **Django REST API** | `primary_portal_backend` | `http://localhost:8000` | Multi-tenant REST API & `/api/platform/*` |
+| **Nginx Proxy** | `primary_portal_nginx` | `http://localhost:80` | Reverse proxy |
+| **PostgreSQL 15** | `primary_portal_db` | `localhost:5432` | Primary relational database |
+| **Redis 7** | `primary_portal_redis` | `localhost:6379` | Cache & Celery broker |
+| **Celery Worker & Beat** | `primary_portal_celery_*` | — | Async email dispatch & scheduled tasks |
+
+---
 
 ## Quick Start with Docker
 
-### First Time Setup
+### First-Time Setup
 ```bash
 # Build and start all services
 docker-compose up --build
 
-# Access the application
-# Frontend: http://localhost:5173
-# Backend API: http://localhost:8000
-# Admin Panel: http://localhost:8000/admin
+# Run migrations (if not auto-applied)
+docker-compose exec backend python manage.py migrate
 
-
+# Create a platform superuser (for :5174 Super Admin Console & /admin)
+docker-compose exec backend python manage.py createsuperuser
+```
 
 ### Daily Development Commands
 ```bash
-# Start all services
-docker-compose up
-
-# Start in detached mode (background)
+# Start all services in background
 docker-compose up -d
 
-# Stop all services
-docker-compose down
+# Tail logs for specific services
+docker-compose logs -f backend frontend superadmin
 
-# View logs
-docker-compose logs -f
+# Run Django backend test suite
+docker-compose exec backend python manage.py test
 
-# View specific service logs
-docker-compose logs -f backend
-docker-compose logs -f frontend
-
-# Restart a specific service
-docker-compose restart backend
-
-# Rebuild after code changes
-docker-compose up --build
+# Production builds (TypeScript + Vite)
+cd frontend && npm run build
+cd ../superadmin && npm run build
 ```
 
-### Django Management Commands
+### Production Validation
 ```bash
-# Run migrations
-docker-compose exec backend python manage.py makemigrations
-docker-compose exec backend python manage.py migrate
+# Validate production Compose stack
+docker-compose -f docker-compose.prod.yml config -q
 
-# Create superuser
-docker-compose exec backend python manage.py createsuperuser
-
-# Django shell
-docker-compose exec backend python manage.py shell
-
-# Collect static files
-docker-compose exec backend python manage.py collectstatic
+# Launch production stack (compiled SPAs behind Nginx + Gunicorn + Celery)
+docker-compose -f docker-compose.prod.yml up -d --build
 ```
 
-### Database Commands
-```bash
-# Access PostgreSQL
-docker-compose exec db psql -U postgres -d primary_portal_db
-
-# Backup database
-docker-compose exec db pg_dump -U postgres primary_portal_db > backup.sql
-
-# Restore database
-docker-compose exec -T db psql -U postgres primary_portal_db < backup.sql
-```
-
-### Redis Commands
-```bash
-# Access Redis CLI
-docker-compose exec redis redis-cli
-
-# Check Redis keys
-docker-compose exec redis redis-cli KEYS '*'
-
-# Flush Redis cache
-docker-compose exec redis redis-cli FLUSHALL
-```
-
-### Clean Up
-```bash
-# Remove containers and volumes
-docker-compose down -v
-
-# Remove everything including images
-docker-compose down -v --rmi all
-
-# Remove dangling images
-docker system prune
-```
+---
 
 ## Project Structure
-```
-primary_portal/
-├── backend/          # Django REST API
-├── frontend/         # React TypeScript
-└── docker-compose.yml
+
+```text
+Pry_School_portal/
+├── backend/                  # Django 5 + DRF multi-tenant API
+│   ├── accounts/             # Users, roles, admissions, Celery email tasks
+│   ├── academics/            # Sessions, terms, classes, UNIFIED_GRADING_SCALE, reports
+│   ├── attendance/           # Daily roll call, locking, overrides
+│   ├── finance/              # Auto-billing, Paystack HMAC webhooks, payroll
+│   └── tenants/              # Multi-tenancy (School, TenantMiddleware, Dynamic RBAC)
+├── frontend/                 # React 19 + Vite 7 School Portal (:5173)
+├── superadmin/               # React 19 + Vite 7 Super Admin Console (:5174)
+├── nginx/                    # Dev & production Nginx configs
+├── docs/                     # Feature & architecture documentation
+├── docker-compose.yml        # Local development stack
+└── docker-compose.prod.yml   # Hardened production stack
 ```
 
-## Tech Stack
+---
 
-- **Backend**: Django 5.0, DRF, PostgreSQL, Redis, Celery
-- **Frontend**: React, TypeScript, Vite, Tailwind CSS
-- **Infrastructure**: Docker, Docker Compose
+## Documentation Index
+
+| Guide | Topics Covered |
+| :--- | :--- |
+| [**`docs/README.md`**](./docs/README.md) | Documentation hub & maintenance policy |
+| [**`docs/multi-tenancy-and-rbac.md`**](./docs/multi-tenancy-and-rbac.md) | `School` model, `school_id` scoping, Super Admin Console (`:5174`), Dynamic RBAC |
+| [**`docs/admissions-and-auth.md`**](./docs/admissions-and-auth.md) | Enrolment flow, +7 day Entrance Exam, temp credentials, first-login setup, JWT cookies |
+| [**`docs/academics-attendance-finance.md`**](./docs/academics-attendance-finance.md) | `UNIFIED_GRADING_SCALE`, A4 reports, roll call locking, Paystack webhooks, Cloudinary |
+| [**`docs/mobile-shell-and-theme.md`**](./docs/mobile-shell-and-theme.md) | `<1024px` mobile shell, bottom-end FAB, collapsible bands, Light/Dark/System theme |
+| [**`docs/landing-live-demos.md`**](./docs/landing-live-demos.md) | `PeekFrame` viewport gate, `usePeekTimeline`, theme-aware icon cursor, carousel & dioramas |
+| [**`docs/deployment-and-ops.md`**](./docs/deployment-and-ops.md) | Docker dev/prod, Celery workers, env vars, testing & troubleshooting |
+| [**`PROJECT_DOCUMENTATION.md`**](./PROJECT_DOCUMENTATION.md) | Consolidated technical reference & schema overview |

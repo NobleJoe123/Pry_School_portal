@@ -97,6 +97,26 @@ services:
     networks:
       - app_network
 
+  # Skulify Super Admin Console (isolated port 5174)
+  superadmin:
+    build:
+      context: ./superadmin
+      dockerfile: Dockerfile
+    image: pry_school_portal-superadmin:latest
+    container_name: primary_portal_superadmin
+    restart: unless-stopped
+    ports:
+      - "5174:5174"
+    environment:
+      VITE_PROXY_TARGET: "http://backend:8000"
+    volumes:
+      - ./superadmin:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - app_network
+
 
   # Celery Worker
   celery_worker:
@@ -115,9 +135,12 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
-      - redis
-      - backend
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
     networks:
       - app_network
 
@@ -137,9 +160,12 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
-      - redis
-      - backend
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
     networks:
       - app_network
 

@@ -1,7 +1,9 @@
-# 📚 Primary School Portal — Full Project Documentation
+# 📚 Skulify Academic Portal — Full Project Documentation
 
-> **Version**: 1.0.0 · **Academic Year**: 2025/2026 · **School**: Anyi Primary School  
-> **Stack**: Django 5 · React 19 · TypeScript · PostgreSQL · Redis · Docker
+> **Version**: 2.0.0 · **Platform**: Skulify Academic Portal (Multi-Tenant SaaS)  
+> **Stack**: Django 5 · DRF · React 19 · TypeScript · Vite 7 · PostgreSQL 15 · Redis · Celery · Cloudinary · Docker
+>
+> **Modular Feature Guides:** Detailed, up-to-date documentation for each subsystem now lives in [`docs/`](./docs/README.md) (`multi-tenancy-and-rbac.md`, `admissions-and-auth.md`, `academics-attendance-finance.md`, `mobile-shell-and-theme.md`, `landing-live-demos.md`, `deployment-and-ops.md`).
 
 ---
 
@@ -24,16 +26,17 @@
 
 ## 1. Project Overview
 
-The **Primary School Portal** is a full-stack, multi-role SaaS web application designed to digitise the end-to-end operations of primary schools. It replaces paper-based record-keeping for:
+**Skulify Academic Portal** is a full-stack, **multi-tenant SaaS School Management System** designed to digitise the end-to-end operations of primary schools. Each onboarded school operates in strict `school_id` tenant isolation with customizable branding, dynamic role-based access control (RBAC), and an isolated Super Admin Control Plane (`:5174`).
 
 | Domain | Features |
 |--------|----------|
-| **Enrolment** | Online parent-submitted applications → admin approval → student account |
-| **Academics** | Class management, subjects, assessments, scores, report cards |
-| **Attendance** | Daily student & teacher attendance, locking, reopening |
-| **Finance** | School fees (with Paystack online payments), staff payroll |
-| **Communication** | In-app notifications, support tickets |
-| **Reports** | PDF payslips, Payroll ledgers, academic report cards |
+| **Multi-Tenancy & RBAC** | `School` tenant model, `TenantMiddleware`, `TenantScopedViewSetMixin`, custom tenant roles, isolated Super Admin Console (`:5174`) |
+| **Admissions & Enrolment** | Guided online application → auto-scheduled **+7 day Admission Enrolment Exam** → admin approval with one-time temp credentials + linking PIN → mandatory first-login credential setup |
+| **Academics** | Classes, subjects, 40 CA / 60 Exam scoring calibrated to `UNIFIED_GRADING_SCALE`, A4 print-ready report cards (`@media print`) |
+| **Attendance** | 90-second daily student & teacher roll call, register locking, admin reopen overrides |
+| **Finance** | Automated term fee billing, Paystack checkout + **HMAC-SHA512 server webhook verification**, staff payroll & payslips |
+| **Media & Async Comms** | Cloudinary image storage, Celery async email tasks, in-app broadcasts, threaded support tickets |
+| **UI/UX & Mobile Shell** | Light/Dark/System theme with cross-tab sync, WCAG AA HSL tokens, `<1024px` bottom-end FAB & accessible drawer, persisted collapsible dashboard bands, scripted viewport-gated landing page live demos |
 
 ---
 
@@ -71,13 +74,13 @@ The **Primary School Portal** is a full-stack, multi-role SaaS web application d
 |-----------|-------|-------|------|
 | `primary_portal_db` | postgres:15 | 5432 | Primary database |
 | `primary_portal_redis` | redis:7-alpine | 6379 | Cache & Celery broker |
-| `primary_portal_backend` | custom Django | 8000 | REST API |
-| `primary_portal_frontend` | custom React | 5173 | SPA client |
+| `primary_portal_backend` | custom Django | 8000 | Multi-tenant REST API |
+| `primary_portal_frontend` | custom React | 5173 | School Portal SPA |
+| `primary_portal_superadmin` | custom React | 5174 | Isolated Super Admin Control Plane |
 | `primary_portal_nginx` | nginx:alpine | 80 | Reverse proxy |
-| `primary_portal_ngrok` | ngrok/ngrok | 4040 | Public tunnel |
-| `primary_portal_celery_worker` | custom Django | — | Async tasks |
+| `primary_portal_celery_worker` | custom Django | — | Async email & background tasks |
 | `primary_portal_celery_beat` | custom Django | — | Scheduled tasks |
-| `primary_portal_pgadmin` | dpage/pgadmin4 | 5050 | DB admin UI |
+| `primary_portal_pgadmin` | dpage/pgadmin4 | 5050 | DB admin UI (dev) |
 
 ---
 
