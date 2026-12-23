@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Check, AlertCircle, ChevronRight } from 'lucide-react';
 import { api, endpoints } from '../utils/api';
 import type { StudentAdmissionDetail } from '../types';
@@ -81,7 +81,7 @@ export default function EnrollmentAdmissionModal({ isOpen, parentId, onSuccess }
   // Step 1: Input
   if (step === 'input') {
     return (
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 z-50">
+      <div className="fixed inset-0 bg-background backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 z-50">
         <div className="bg-card text-card-foreground border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
           <div className="px-6 py-4 bg-primary/10 border-b border-border">
             <h2 className="text-lg font-bold text-foreground">Link Your Child</h2>
@@ -156,7 +156,7 @@ export default function EnrollmentAdmissionModal({ isOpen, parentId, onSuccess }
 
   if (step === 'confirm' && studentDetails) {
     return (
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 z-50">
+      <div className="fixed inset-0 bg-background backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 z-50">
         <div className="bg-card text-card-foreground border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
           <div className="px-6 py-4 bg-success/10 border-b border-border">
             <h2 className="text-lg font-bold text-foreground">Confirm Pupil</h2>
@@ -224,7 +224,7 @@ export default function EnrollmentAdmissionModal({ isOpen, parentId, onSuccess }
 
   if (step === 'success') {
     return (
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <div className="fixed inset-0 bg-background backdrop-blur-sm flex items-center justify-center p-4 z-50">
         <div className="bg-card text-card-foreground border border-border rounded-2xl shadow-2xl max-w-md w-full p-8 text-center space-y-4">
           <div className="w-16 h-16 mx-auto bg-success/10 rounded-full flex items-center justify-center">
             <Check size={32} className="text-success" />

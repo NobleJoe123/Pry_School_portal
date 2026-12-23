@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { 
     GraduationCap, 
     BookOpen,
@@ -102,15 +102,15 @@ export default function StudentGrades() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">My Grades</h1>
-                    <p className="text-slate-500 text-sm">View your academic performance report</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">My Grades</h1>
+                    <p className="text-muted-foreground text-sm">View your academic performance report</p>
                 </div>
             </div>
 
             {/* Selection Bar */}
-            <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-wrap items-center gap-4">
+            <div className="p-4 bg-muted/50 border border-border rounded-2xl flex flex-wrap items-center gap-4">
                 <div className="flex items-center gap-2">
-                    <Calendar size={16} className="text-slate-400" />
+                    <Calendar size={16} className="text-muted-foreground" />
                     <FilterDropdown
                         value={selectedTerm}
                         options={terms.map(t => ({ id: t.id, label: `${t.name} (${t.academic_year_name})` }))}
@@ -139,24 +139,24 @@ export default function StudentGrades() {
             ) : (
                 <div className="grid grid-cols-1 gap-6">
                     {groupedScores.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-20 bg-white/5 rounded-3xl border border-white/5 text-center">
-                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-slate-500 mb-4">
+                        <div className="flex flex-col items-center justify-center py-20 bg-muted/50 rounded-3xl border border-border text-center">
+                            <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground mb-4">
                                 <BookOpen size={32} />
                             </div>
-                            <h3 className="text-lg font-bold text-white mb-2">Scores Pending Admin Publication</h3>
-                            <p className="text-slate-400 text-xs max-w-md leading-relaxed">
+                            <h3 className="text-lg font-bold text-foreground mb-2">Scores Pending Admin Publication</h3>
+                            <p className="text-muted-foreground text-xs max-w-md leading-relaxed">
                                 Individual student scores and terminal report cards for this term are currently under Admin review or pending official publication. Scores will be displayed here once approved and published by the administration.
                             </p>
                         </div>
                     ) : (
-                        <div className="bg-white/5 rounded-3xl border border-white/5 overflow-hidden">
+                        <div className="bg-muted/50 rounded-3xl border border-border overflow-hidden">
                             <table className="w-full text-left">
                                 <thead>
-                                    <tr className="border-b border-white/5 bg-white/[0.02]">
-                                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Subject</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Assessments</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Grade</th>
+                                    <tr className="border-b border-border bg-muted/40">
+                                        <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Subject</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Assessments</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Total</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Grade</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -166,29 +166,29 @@ export default function StudentGrades() {
                                         const gradeCls = getGradeColor(grade);
 
                                         return (
-                                            <tr key={idx} className="border-b border-white/[0.02] hover:bg-white/[0.01] transition-all">
+                                            <tr key={idx} className="border-b border-border hover:bg-muted/40 transition-all">
                                                 <td className="px-6 py-6">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-slate-400">
+                                                        <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-muted-foreground">
                                                             <BookOpen size={18} />
                                                         </div>
-                                                        <p className="text-sm font-bold text-white">{row.subjectName}</p>
+                                                        <p className="text-sm font-bold text-foreground">{row.subjectName}</p>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-6">
                                                     <div className="flex flex-wrap gap-2">
                                                         {Object.values(row.assessments).map((a, i) => (
-                                                            <div key={i} className="flex flex-col bg-slate-900 border border-white/10 rounded-lg px-3 py-1.5">
-                                                                <span className="text-[10px] text-slate-500 uppercase font-bold">{a.name}</span>
-                                                                <span className="text-sm font-mono text-white">{a.score}/{a.max}</span>
+                                                            <div key={i} className="flex flex-col bg-card border border-border rounded-lg px-3 py-1.5">
+                                                                <span className="text-[10px] text-muted-foreground uppercase font-bold">{a.name}</span>
+                                                                <span className="text-sm font-mono text-foreground">{a.score}/{a.max}</span>
                                                             </div>
                                                         ))}
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-6">
                                                     <div className="flex flex-col">
-                                                        <span className="text-lg font-black text-white">{row.totalScore}</span>
-                                                        <span className="text-[10px] text-slate-500">out of {row.totalMax}</span>
+                                                        <span className="text-lg font-black text-foreground">{row.totalScore}</span>
+                                                        <span className="text-[10px] text-muted-foreground">out of {row.totalMax}</span>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-6">
@@ -211,15 +211,15 @@ export default function StudentGrades() {
                         return (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                                 {currentReport.teacher_remarks && (
-                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl">
+                                    <div className="p-5 bg-muted/50 border border-border rounded-3xl">
                                         <p className="text-[10px] font-bold text-amber-500 uppercase tracking-widest mb-1.5">Class Teacher's Remark</p>
-                                        <p className="text-slate-300 text-xs italic leading-relaxed">"{currentReport.teacher_remarks}"</p>
+                                        <p className="text-foreground/85 text-xs italic leading-relaxed">"{currentReport.teacher_remarks}"</p>
                                     </div>
                                 )}
                                 {currentReport.admin_remarks && (
-                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl">
+                                    <div className="p-5 bg-muted/50 border border-border rounded-3xl">
                                         <p className="text-[10px] font-bold text-sky-400 uppercase tracking-widest mb-1.5">Head Teacher's / School Feedback</p>
-                                        <p className="text-slate-300 text-xs italic leading-relaxed">"{currentReport.admin_remarks}"</p>
+                                        <p className="text-foreground/85 text-xs italic leading-relaxed">"{currentReport.admin_remarks}"</p>
                                     </div>
                                 )}
                             </div>

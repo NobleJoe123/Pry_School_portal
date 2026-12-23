@@ -8,11 +8,13 @@ from .views import (
     permission_catalog_list,
     PlatformSchoolViewSet,
     PlatformRoleViewSet,
+    PlatformAuditLogViewSet,
 )
 
 router = DefaultRouter()
 router.register(r'schools', PlatformSchoolViewSet, basename='platform-school')
 router.register(r'roles', PlatformRoleViewSet, basename='platform-role')
+router.register(r'audit-logs', PlatformAuditLogViewSet, basename='platform-audit-log')
 
 app_name = 'platform'
 

@@ -95,7 +95,7 @@ class SchoolClass(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='school_classes')
     name = models.CharField(max_length=50)
-    level = models.ForeignKey(ClassLevel, on_delete=models.CASCADE, related_name='classes')
+    level = models.ForeignKey(ClassLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='classes')
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.SET_NULL, 
@@ -118,13 +118,15 @@ class Subject(models.Model):
     school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='subjects')
     name = models.CharField(max_length=100)
     code = models.CharField(max_length=10)
-    level = models.ForeignKey(ClassLevel, on_delete=models.CASCADE, related_name='subjects')
+    level = models.ForeignKey(ClassLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='subjects')
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.SET_NULL, null=True, blank=True, related_name='subjects')
     
     class Meta:
-        unique_together = (('name', 'level'), ('school', 'code'))
+        unique_together = (('school', 'code'),)
 
     def __str__(self):
-        return f"{self.name} ({self.level.name})"
+        scope = self.school_class.name if self.school_class else (self.level.name if self.level else 'General')
+        return f"{self.name} ({scope})"
 
 class AssessmentType(models.Model):
     """e.g. CA 1, CA 2, Exam"""
@@ -399,3 +401,60 @@ class LessonMaterial(models.Model):
 
     def __str__(self):
         return f"{self.topic} – {self.school_class.name} ({self.status})"
+
+
+class ExamHall(models.Model):
+    """Examination halls managed in Academic Management and used for Admission Enrolment Exams."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='exam_halls')
+    name = models.CharField(max_length=120)
+    capacity = models.PositiveIntegerField(default=50)
+    location = models.CharField(max_length=180, blank=True, default='')
+    is_default = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-is_default', 'name']
+        unique_together = ('school', 'name')
+
+    def save(self, *args, **kwargs):
+        if self.is_default:
+            qs = ExamHall.objects.exclude(id=self.id)
+            if self.school_id:
+                qs = qs.filter(school_id=self.school_id)
+            qs.update(is_default=False)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} (Cap: {self.capacity})"
+
+
+class ClassHistoryAccess(models.Model):
+    """
+    Admin-controlled temporary historical view grant for a past AcademicYear + Term,
+    optionally scoped to a specific SchoolClass (so class teachers can view that class's history
+    only while explicitly enabled by the Admin).
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='history_grants')
+    academic_year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name='history_grants')
+    term = models.ForeignKey(Term, on_delete=models.CASCADE, null=True, blank=True, related_name='history_grants')
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.CASCADE, null=True, blank=True, related_name='history_grants')
+    enabled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='granted_history_views',
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        cls_label = self.school_class.name if self.school_class else 'All Classes (Admin)'
+        term_label = self.term.name if self.term else 'All Terms'
+        return f"{self.academic_year.name} · {term_label} · {cls_label}"

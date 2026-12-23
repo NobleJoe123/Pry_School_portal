@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+﻿import { useEffect, useState, useCallback, useMemo } from 'react';
 import { UserPlus, Search, RefreshCw, Pencil, UserX, ChevronLeft, ChevronRight, GraduationCap, CheckCircle, XCircle, X, Phone, Mail, MapPin, Calendar, Droplets, AlertTriangle, FileText, Download, Eye, Award, ShieldCheck, Loader2 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import StudentForm from './StudentForm';
@@ -10,7 +10,7 @@ const PAGE_SIZE = 10;
 
 const STATUS_COLORS: Record<StudentStatus, string> = {
     active: 'bg-emerald-500/15 text-emerald-400',
-    graduated: 'bg-sky-500/15 text-sky-400',
+    graduated: 'bg-sky-500/15 text-primary',
     transferred: 'bg-amber-500/15 text-amber-400',
     suspended: 'bg-red-500/15 text-red-400',
 };
@@ -62,7 +62,7 @@ function ConfirmDeactivate({ student, onConfirm, onCancel, loading }: ConfirmMod
             </div>
             <div className="flex gap-3">
                 <button onClick={onCancel}
-                    className="flex-1 py-2.5 rounded-xl text-sm text-slate-400 border border-white/10 hover:bg-white/5 hover:text-white transition-all">
+                    className="flex-1 py-2.5 rounded-xl text-sm text-muted-foreground border border-border hover:bg-muted/50 hover:text-foreground transition-all">
                     Cancel
                 </button>
                 <button onClick={onConfirm} disabled={loading}
@@ -77,10 +77,10 @@ function ConfirmDeactivate({ student, onConfirm, onCancel, loading }: ConfirmMod
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
     return (
         <div className="flex items-start gap-2.5 py-1">
-            <span className="text-slate-500 mt-0.5 shrink-0">{icon}</span>
+            <span className="text-muted-foreground mt-0.5 shrink-0">{icon}</span>
             <div className="min-w-0">
-                <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wide">{label}</p>
-                <p className="text-white text-xs font-medium mt-0.5 break-words">{value}</p>
+                <p className="text-muted-foreground text-[10px] font-semibold uppercase tracking-wide">{label}</p>
+                <p className="text-foreground text-xs font-medium mt-0.5 break-words">{value}</p>
             </div>
         </div>
     );
@@ -116,35 +116,35 @@ function PupilDetailDrawer({ student, onClose, onEdit, onDeactivate }: {
         <div className="fixed inset-0 z-50 flex justify-end" onClick={onClose}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
             <div
-                className="relative w-full max-w-sm h-full overflow-y-auto flex flex-col animate-in slide-in-from-right duration-200"
-                style={{ background: 'linear-gradient(180deg, #0d1b2a 0%, #070e1a 100%)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}
+                className="relative w-full max-w-sm h-full overflow-y-auto flex flex-col bg-card border-s border-border shadow-2xl animate-in slide-in-from-right duration-200"
+                
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="flex items-center justify-between px-5 py-4 border-b border-white/5 shrink-0">
-                    <p className="text-white text-sm font-bold">Pupil Details</p>
-                    <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-all">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+                    <p className="text-foreground text-sm font-bold">Pupil Details</p>
+                    <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                         <X size={16} />
                     </button>
                 </div>
 
-                <div className="flex flex-col items-center pt-8 pb-6 px-5 border-b border-white/5">
+                <div className="flex flex-col items-center pt-8 pb-6 px-5 border-b border-border">
                     <div className="w-24 h-24 rounded-2xl overflow-hidden mb-4 shadow-xl ring-2 ring-sky-500/30">
                         {student.profile_photo_url ? (
                             <img src={student.profile_photo_url} alt={student.full_name} className="w-full h-full object-cover" />
                         ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white text-2xl font-black">
+                            <div className="w-full h-full bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-foreground text-2xl font-black">
                                 {initials}
                             </div>
                         )}
                     </div>
-                    <h2 className="text-white text-lg font-black text-center">{student.full_name}</h2>
-                    <p className="text-slate-500 text-xs mt-1 font-mono">{p?.admission_number ?? '—'}</p>
+                    <h2 className="text-foreground text-lg font-black text-center">{student.full_name}</h2>
+                    <p className="text-muted-foreground text-xs mt-1 font-mono">{p?.admission_number ?? '—'}</p>
                     <div className="flex items-center gap-2 mt-2 flex-wrap justify-center">
                         <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full capitalize ${STATUS_COLORS[status]}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status]}`} />
                             {status}
                         </span>
-                        <span className="px-3 py-1 rounded-full bg-sky-500/10 text-sky-400 text-xs font-semibold">
+                        <span className="px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
                             {p?.current_class ?? 'Unassigned'}
                         </span>
                     </div>
@@ -160,14 +160,14 @@ function PupilDetailDrawer({ student, onClose, onEdit, onDeactivate }: {
                     <InfoRow icon={<MapPin size={13} />} label="State of Origin" value={p?.state_of_origin ?? '—'} />
 
                     {p?.parent_name && (
-                        <div className="pt-3 mt-2 border-t border-white/5">
-                            <p className="text-[10px] font-bold text-sky-400 uppercase tracking-widest mb-2">Parent / Guardian</p>
+                        <div className="pt-3 mt-2 border-t border-border">
+                            <p className="text-[10px] font-bold text-primary uppercase tracking-widest mb-2">Parent / Guardian</p>
                             <InfoRow icon={<GraduationCap size={13} />} label="Name" value={p.parent_name} />
                         </div>
                     )}
 
                     {p?.emergency_contact_name && (
-                        <div className="pt-3 mt-2 border-t border-white/5">
+                        <div className="pt-3 mt-2 border-t border-border">
                             <p className="text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-2">Emergency Contact</p>
                             <InfoRow icon={<Phone size={13} />} label="Name" value={p.emergency_contact_name} />
                             <InfoRow icon={<Phone size={13} />} label="Phone" value={p.emergency_contact_phone ?? '—'} />
@@ -176,7 +176,7 @@ function PupilDetailDrawer({ student, onClose, onEdit, onDeactivate }: {
                     )}
 
                     {p?.medical_conditions && (
-                        <div className="pt-3 mt-2 border-t border-white/5">
+                        <div className="pt-3 mt-2 border-t border-border">
                             <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest mb-2">Medical Notes</p>
                             <div className="flex items-start gap-2 text-xs text-red-300 bg-red-500/5 border border-red-500/10 rounded-xl px-3 py-2.5">
                                 <AlertTriangle size={12} className="mt-0.5 shrink-0" />
@@ -186,33 +186,33 @@ function PupilDetailDrawer({ student, onClose, onEdit, onDeactivate }: {
                     )}
 
                     {/* Documents Pane */}
-                    <div className="pt-4 mt-3 border-t border-white/5 space-y-4">
+                    <div className="pt-4 mt-3 border-t border-border space-y-4">
                         <div>
-                            <p className="text-[10px] font-bold text-sky-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                            <p className="text-[10px] font-bold text-primary uppercase tracking-widest mb-2 flex items-center gap-1.5">
                                 <ShieldCheck size={11} /> Uploaded Documents
                             </p>
                             {birthCertUrl ? (
-                                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-white/[0.04] bg-white/[0.01]">
+                                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border bg-muted/40">
                                     <div className="flex items-center gap-2.5 min-w-0">
-                                        <FileText size={16} className="text-sky-400 shrink-0" />
+                                        <FileText size={16} className="text-primary shrink-0" />
                                         <div className="min-w-0">
-                                            <p className="text-white text-xs font-bold truncate">Birth Certificate</p>
-                                            <p className="text-slate-500 text-[10px]">Verification Document</p>
+                                            <p className="text-foreground text-xs font-bold truncate">Birth Certificate</p>
+                                            <p className="text-muted-foreground text-[10px]">Verification Document</p>
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0">
                                         <a href={birthCertUrl} target="_blank" rel="noopener noreferrer"
-                                            className="p-1.5 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/20 rounded-lg transition-all">
+                                            className="p-1.5 bg-primary/10 hover:bg-sky-500/20 text-primary border border-primary/25 rounded-lg transition-all">
                                             <Eye size={12} />
                                         </a>
                                         <a href={birthCertUrl} download
-                                            className="p-1.5 bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 rounded-lg transition-all">
+                                            className="p-1.5 bg-muted/50 hover:bg-muted text-foreground/85 border border-border rounded-lg transition-all">
                                             <Download size={12} />
                                         </a>
                                     </div>
                                 </div>
                             ) : (
-                                <p className="text-[11px] text-slate-600 italic">No birth certificate uploaded by parent.</p>
+                                <p className="text-[11px] text-muted-foreground italic">No birth certificate uploaded by parent.</p>
                             )}
                         </div>
 
@@ -221,21 +221,21 @@ function PupilDetailDrawer({ student, onClose, onEdit, onDeactivate }: {
                                 <Award size={11} /> Published Reports
                             </p>
                             {loadingReports ? (
-                                <div className="flex items-center gap-2 text-slate-600 py-1">
+                                <div className="flex items-center gap-2 text-muted-foreground py-1">
                                     <Loader2 size={12} className="animate-spin" />
                                     <span className="text-[11px]">Loading report list...</span>
                                 </div>
                             ) : reports.length === 0 ? (
-                                <p className="text-[11px] text-slate-600 italic">No published report cards for this pupil.</p>
+                                <p className="text-[11px] text-muted-foreground italic">No published report cards for this pupil.</p>
                             ) : (
                                 <div className="space-y-2">
                                     {reports.map((r: any) => (
-                                        <div key={r.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-white/[0.04] bg-white/[0.01]">
+                                        <div key={r.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border bg-muted/40">
                                             <div className="flex items-center gap-2.5 min-w-0">
                                                 <FileText size={16} className="text-amber-400 shrink-0" />
                                                 <div className="min-w-0">
-                                                    <p className="text-white text-xs font-bold truncate">{r.term_name}</p>
-                                                    <p className="text-slate-500 text-[10px] font-mono">{r.academic_year_name}</p>
+                                                    <p className="text-foreground text-xs font-bold truncate">{r.term_name}</p>
+                                                    <p className="text-muted-foreground text-[10px] font-mono">{r.academic_year_name}</p>
                                                 </div>
                                             </div>
                                             <a href={`/reports?student=${student.id}&term=${r.term}`} className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 rounded-lg text-[10px] font-bold transition-all shrink-0">
@@ -249,7 +249,7 @@ function PupilDetailDrawer({ student, onClose, onEdit, onDeactivate }: {
                     </div>
                 </div>
 
-                <div className="px-5 py-4 border-t border-white/5 flex gap-3 shrink-0">
+                <div className="px-5 py-4 border-t border-border flex gap-3 shrink-0">
                     <button onClick={onEdit}
                         className="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-bold transition-all">
                         Edit Pupil
@@ -390,8 +390,8 @@ export default function Students() {
             {/* Header */}
             <div className="flex items-start justify-between flex-wrap gap-4">
                 <div>
-                    <h2 className="text-white text-2xl font-black font-serif">Academic Classes</h2>
-                    <p className="text-slate-500 text-sm mt-0.5">Select a class to view pupils and teacher details.</p>
+                    <h2 className="text-foreground text-2xl font-black font-serif">Academic Classes</h2>
+                    <p className="text-muted-foreground text-sm mt-0.5">Select a class to view pupils and teacher details.</p>
                 </div>
                 <button onClick={() => setAddOpen(true)}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-br from-sky-500 to-blue-600 shadow-lg shadow-sky-500/25 transition-all hover:scale-[1.02] active:scale-[0.97]">
@@ -410,20 +410,20 @@ export default function Students() {
                             className={`rounded-2xl p-4 border cursor-pointer flex flex-col justify-between gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg group ${
                                 isActive
                                     ? 'border-sky-500 bg-gradient-to-br from-sky-950/40 to-blue-900/40 shadow-md shadow-sky-500/10'
-                                    : 'border-white/5 hover:border-sky-500/20 bg-[#0b1523]'
+                                    : 'border-border hover:border-primary/25 bg-card'
                             }`}>
                             <div className="flex items-start justify-between">
-                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${isActive ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-500/10 text-sky-400 group-hover:bg-sky-500/20 group-hover:text-sky-300'}`}>
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${isActive ? 'bg-sky-500/20 text-primary' : 'bg-primary/10 text-primary group-hover:bg-sky-500/20 group-hover:text-primary'}`}>
                                     <GraduationCap size={20} />
                                 </div>
-                                <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${isActive ? 'text-sky-300 bg-sky-500/20' : 'text-sky-400 bg-sky-500/10'}`}>
+                                <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${isActive ? 'text-primary bg-sky-500/20' : 'text-primary bg-primary/10'}`}>
                                     {count} {count === 1 ? 'Pupil' : 'Pupils'}
                                 </span>
                             </div>
                             <div>
-                                <h3 className={`font-bold text-sm leading-snug ${isActive ? 'text-sky-300' : 'text-white group-hover:text-sky-300'}`}>{clsName}</h3>
-                                <p className="text-slate-500 text-[10px] mt-1 truncate">
-                                    <span className="text-slate-300 font-semibold">{teacherName}</span>
+                                <h3 className={`font-bold text-sm leading-snug ${isActive ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{clsName}</h3>
+                                <p className="text-muted-foreground text-[10px] mt-1 truncate">
+                                    <span className="text-foreground/85 font-semibold">{teacherName}</span>
                                 </p>
                             </div>
                         </div>
@@ -431,24 +431,24 @@ export default function Students() {
                 })}
             </div>
 
-            <div className="h-px bg-white/5 my-2" />
+            <div className="h-px bg-muted/50 my-2" />
 
             <div className="flex items-center justify-between flex-wrap gap-4">
                 <div>
-                    <h3 className="text-white text-lg font-bold">Pupils in {selectedClass}</h3>
-                    <p className="text-slate-500 text-xs mt-0.5">
-                        Class Teacher: <span className="text-sky-400 font-semibold">{getClassDetails(selectedClass).teacherName}</span>
+                    <h3 className="text-foreground text-lg font-bold">Pupils in {selectedClass}</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">
+                        Class Teacher: <span className="text-primary font-semibold">{getClassDetails(selectedClass).teacherName}</span>
                     </p>
                 </div>
             </div>
 
             {/* Filters */}
-            <div className="rounded-2xl border border-white/5 p-4 flex flex-wrap gap-3 bg-gradient-to-br from-[#0b1523] to-[#070e1a]">
+            <div className="rounded-2xl border border-border p-4 flex flex-wrap gap-3 bg-gradient-to-br from-[#0b1523] to-[#070e1a]">
                 <div className="relative flex-1 min-w-[200px]">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
                         placeholder={`Search pupils in ${selectedClass}...`}
-                        className="w-full pl-9 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder-slate-600 focus:outline-none focus:border-sky-500/40 transition-all" />
+                        className="w-full pl-9 pr-4 py-2.5 bg-muted/50 border border-border rounded-xl text-white text-sm placeholder:text-muted-foreground focus:outline-none focus:border-sky-500/40 transition-all" />
                 </div>
                 <FilterDropdown
                     value={statusFilter}
@@ -463,7 +463,7 @@ export default function Students() {
                     placeholder="All Statuses"
                     colorTheme="amber"
                 />
-                <button onClick={fetchStudents} className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all">
+                <button onClick={fetchStudents} className="p-2.5 rounded-xl bg-muted/50 border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                     <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
                 </button>
             </div>
@@ -475,22 +475,22 @@ export default function Students() {
             )}
 
             {/* Table */}
-            <div className="rounded-2xl border border-white/5 overflow-hidden bg-gradient-to-br from-[#0b1523] to-[#070e1a]">
+            <div className="rounded-2xl border border-border overflow-hidden bg-gradient-to-br from-[#0b1523] to-[#070e1a]">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead>
-                            <tr className="border-b border-white/5">
+                            <tr className="border-b border-border">
                                 {['Pupil', 'Admission No.', 'Class', 'Status', 'Active', 'Joined', 'Actions'].map((h) => (
-                                    <th key={h} className="text-left px-5 py-3.5 text-slate-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{h}</th>
+                                    <th key={h} className="text-left px-5 py-3.5 text-muted-foreground text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{h}</th>
                                 ))}
                             </tr>
                         </thead>
                         <tbody>
                             {loading ? (
                                 Array.from({ length: PAGE_SIZE }).map((_, i) => (
-                                    <tr key={i} className="border-b border-white/[0.04]">
+                                    <tr key={i} className="border-b border-border">
                                         {[1,2,3,4,5,6,7].map((j) => (
-                                            <td key={j} className="px-5 py-4"><div className="h-3 bg-white/5 rounded animate-pulse w-24" /></td>
+                                            <td key={j} className="px-5 py-4"><div className="h-3 bg-muted/50 rounded animate-pulse w-24" /></td>
                                         ))}
                                     </tr>
                                 ))
@@ -498,8 +498,8 @@ export default function Students() {
                                 <tr>
                                     <td colSpan={7} className="px-5 py-16 text-center">
                                         <GraduationCap size={36} className="text-sky-500/10 mx-auto mb-3" />
-                                        <p className="text-slate-500 text-sm">No Pupils found in {selectedClass}</p>
-                                        <p className="text-slate-600 text-xs mt-1">
+                                        <p className="text-muted-foreground text-sm">No Pupils found in {selectedClass}</p>
+                                        <p className="text-muted-foreground text-xs mt-1">
                                             {search || statusFilter ? 'Try adjusting your filters.' : 'Click "Add Pupil" to register a pupil to this class.'}
                                         </p>
                                     </td>
@@ -507,26 +507,26 @@ export default function Students() {
                             ) : (
                                 students.map((s) => (
                                     <tr key={s.id} onClick={() => setDetailStudent(s)}
-                                        className="border-b border-white/[0.04] hover:bg-white/[0.03] transition-colors cursor-pointer group">
+                                        className="border-b border-border hover:bg-muted/40 transition-colors cursor-pointer group">
                                         <td className="px-5 py-3.5">
                                             <div className="flex items-center gap-3">
                                                 <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 ring-1 ring-white/10">
                                                     {s.profile_photo_url ? (
                                                         <img src={s.profile_photo_url} alt={s.full_name} className="w-full h-full object-cover" />
                                                     ) : (
-                                                        <div className="w-full h-full bg-gradient-to-br from-sky-400 to-blue-500 flex items-center justify-center text-white text-[10px] font-black">
+                                                        <div className="w-full h-full bg-gradient-to-br from-sky-400 to-blue-500 flex items-center justify-center text-foreground text-[10px] font-black">
                                                             {getInitials(s)}
                                                         </div>
                                                     )}
                                                 </div>
                                                 <div>
-                                                    <p className="text-white text-xs font-semibold group-hover:text-sky-300 transition-colors">{s.full_name}</p>
-                                                    <p className="text-slate-500 text-[11px]">{s.email}</p>
+                                                    <p className="text-foreground text-xs font-semibold group-hover:text-primary transition-colors">{s.full_name}</p>
+                                                    <p className="text-muted-foreground text-[11px]">{s.email}</p>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-5 py-3.5 text-slate-400 text-xs font-mono">{getAdmissionNo(s)}</td>
-                                        <td className="px-5 py-3.5 text-slate-400 text-xs">{getClass(s)}</td>
+                                        <td className="px-5 py-3.5 text-muted-foreground text-xs font-mono">{getAdmissionNo(s)}</td>
+                                        <td className="px-5 py-3.5 text-muted-foreground text-xs">{getClass(s)}</td>
                                         <td className="px-5 py-3.5">
                                             <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full capitalize ${STATUS_COLORS[getStatus(s)]}`}>
                                                 <span className={`w-1 h-1 rounded-full ${STATUS_DOT[getStatus(s)]}`} />
@@ -536,16 +536,16 @@ export default function Students() {
                                         <td className="px-5 py-3.5">
                                             {s.is_active ? <CheckCircle size={15} className="text-emerald-500" /> : <XCircle size={15} className="text-red-500/60" />}
                                         </td>
-                                        <td className="px-5 py-3.5 text-slate-400 text-xs">
+                                        <td className="px-5 py-3.5 text-muted-foreground text-xs">
                                             {s.date_joined ? new Date(s.date_joined).toLocaleDateString() : '-'}
                                         </td>
                                         <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
                                             <div className="flex items-center gap-2">
-                                                <button onClick={() => setEditTarget(s)} className="p-1.5 rounded-lg text-slate-500 hover:text-sky-400 hover:bg-sky-500/10 transition-all" title="Edit pupil">
+                                                <button onClick={() => setEditTarget(s)} className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all" title="Edit pupil">
                                                     <Pencil size={14} />
                                                 </button>
                                                 {s.is_active && (
-                                                    <button onClick={() => setDeactivateTarget(s)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all" title="Deactivate pupil">
+                                                    <button onClick={() => setDeactivateTarget(s)} className="p-1.5 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-all" title="Deactivate pupil">
                                                         <UserX size={14} />
                                                     </button>
                                                 )}
@@ -559,27 +559,27 @@ export default function Students() {
                 </div>
 
                 {totalPages > 1 && (
-                    <div className="flex items-center justify-between px-5 py-3.5 border-t border-white/5">
-                        <p className="text-slate-500 text-xs">Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</p>
+                    <div className="flex items-center justify-between px-5 py-3.5 border-t border-border">
+                        <p className="text-muted-foreground text-xs">Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</p>
                         <div className="flex items-center gap-2">
                             <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30">
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-30">
                                 <ChevronLeft size={15} />
                             </button>
                             {Array.from({ length: totalPages }, (_, i) => i + 1)
                                 .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
                                 .map((p, idx, arr) => (
                                     <div key={p} className="inline-flex items-center">
-                                        {idx > 0 && arr[idx - 1] !== p - 1 && <span className="text-slate-600 text-xs px-1">...</span>}
+                                        {idx > 0 && arr[idx - 1] !== p - 1 && <span className="text-muted-foreground text-xs px-1">...</span>}
                                         <button onClick={() => setPage(p)}
-                                            className={`w-7 h-7 rounded-lg text-xs font-semibold transition-all ${p === page ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30' : 'text-slate-400 hover:text-white hover:bg-white/10'}`}>
+                                            className={`w-7 h-7 rounded-lg text-xs font-semibold transition-all ${p === page ? 'bg-sky-500/20 text-primary border border-sky-500/30' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
                                             {p}
                                         </button>
                                     </div>
                                 ))
                             }
                             <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30">
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-30">
                                 <ChevronRight size={15} />
                             </button>
                         </div>

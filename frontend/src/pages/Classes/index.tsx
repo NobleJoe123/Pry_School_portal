@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { GraduationCap, Plus, Search, Users, BookOpen, UserCircle, Edit3, X, Save, ChevronDown, Trash2 } from 'lucide-react';
 import { api, endpoints } from '../../utils/api';
 import { useDialog } from '../../context/DialogContext';
@@ -39,26 +39,26 @@ function ClassCard({ schoolClass, teachers, onEdit, onDelete }: {
     onDelete: (id: string) => void;
 }) {
     return (
-        <div className="rounded-2xl border border-white/5 p-5 flex flex-col gap-4 transition-all hover:border-white/10 group"
-            style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+        <div className="rounded-2xl border border-border p-5 flex flex-col gap-4 transition-all hover:border-border group"
+            data-card-surface="true">
             <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
                         <GraduationCap size={20} />
                     </div>
                     <div>
-                        <h3 className="text-white font-black text-base">{schoolClass.name}</h3>
-                        <p className="text-slate-500 text-xs">{schoolClass.level_name}</p>
+                        <h3 className="text-foreground font-black text-base">{schoolClass.name}</h3>
+                        <p className="text-muted-foreground text-xs">{schoolClass.level_name}</p>
                     </div>
                 </div>
                 <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-all">
                     <button onClick={() => onEdit(schoolClass)}
-                        className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all"
+                        className="p-2 rounded-xl bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
                         title="Edit class">
                         <Edit3 size={14} />
                     </button>
                     <button onClick={(e) => { e.stopPropagation(); onDelete(schoolClass.id); }}
-                        className="p-2 rounded-xl bg-white/5 hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition-all"
+                        className="p-2 rounded-xl bg-muted/50 hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-all"
                         title="Delete class">
                         <Trash2 size={14} />
                     </button>
@@ -66,20 +66,20 @@ function ClassCard({ schoolClass, teachers, onEdit, onDelete }: {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-                <div className="bg-white/5 rounded-xl p-3 flex items-center gap-2">
+                <div className="bg-muted/50 rounded-xl p-3 flex items-center gap-2">
                     <Users size={13} className="text-sky-400 shrink-0" />
                     <div>
-                        <p className="text-white text-sm font-black">{schoolClass.student_count}</p>
-                        <p className="text-slate-500 text-[10px]">Pupils</p>
+                        <p className="text-foreground text-sm font-black">{schoolClass.student_count}</p>
+                        <p className="text-muted-foreground text-[10px]">Pupils</p>
                     </div>
                 </div>
-                <div className="bg-white/5 rounded-xl p-3 flex items-center gap-2 overflow-hidden">
+                <div className="bg-muted/50 rounded-xl p-3 flex items-center gap-2 overflow-hidden">
                     <UserCircle size={13} className="text-purple-400 shrink-0" />
                     <div className="min-w-0">
-                        <p className="text-white text-xs font-bold truncate">
+                        <p className="text-foreground text-xs font-bold truncate">
                             {schoolClass.teacher_name || 'Unassigned'}
                         </p>
-                        <p className="text-slate-500 text-[10px]">Teacher</p>
+                        <p className="text-muted-foreground text-[10px]">Teacher</p>
                     </div>
                 </div>
             </div>
@@ -129,11 +129,11 @@ function ClassFormModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <div className="w-full max-w-md rounded-3xl border border-white/10 p-6 shadow-2xl"
-                style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #080f1a 100%)' }}>
+            <div className="w-full max-w-md rounded-3xl border border-border p-6 shadow-2xl"
+                data-card-surface="true">
                 <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-xl font-black text-white">{mode === 'create' ? 'Create Class' : 'Edit Class'}</h2>
-                    <button onClick={onClose} className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all">
+                    <h2 className="text-xl font-black text-foreground">{mode === 'create' ? 'Create Class' : 'Edit Class'}</h2>
+                    <button onClick={onClose} className="p-2 rounded-xl bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-all">
                         <X size={18} />
                     </button>
                 </div>
@@ -146,49 +146,49 @@ function ClassFormModal({
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Class Name *</label>
+                        <label className="block text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Class Name *</label>
                         <input
                             type="text"
                             value={form.name}
                             onChange={e => setForm({ ...form, name: e.target.value })}
                             placeholder="e.g. Primary 1A"
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50"
+                            className="w-full bg-muted/50 border border-border rounded-xl px-4 py-3 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50"
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Class Level *</label>
+                        <label className="block text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Class Level *</label>
                         <div className="relative">
                             <select
                                 value={form.level}
                                 onChange={e => setForm({ ...form, level: e.target.value })}
-                                className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 appearance-none">
+                                className="w-full bg-card border border-border rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 appearance-none">
                                 <option value="">Select level...</option>
                                 {levels.map(l => (
                                     <option key={l.id} value={l.id}>{l.name}</option>
                                 ))}
                             </select>
-                            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                         </div>
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Assign Teacher</label>
+                        <label className="block text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Assign Teacher</label>
                         <div className="relative">
                             <select
                                 value={form.teacher}
                                 onChange={e => setForm({ ...form, teacher: e.target.value })}
-                                className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 appearance-none">
+                                className="w-full bg-card border border-border rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 appearance-none">
                                 <option value="">No teacher assigned</option>
                                 {teachers.map(t => (
                                     <option key={t.id} value={t.id}>{t.full_name}</option>
                                 ))}
                             </select>
-                            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                         </div>
                     </div>
 
                     <div className="flex gap-3 pt-2">
                         <button type="button" onClick={onClose}
-                            className="flex-1 py-3 border border-white/10 text-slate-400 rounded-xl text-sm font-bold hover:bg-white/5 transition-all">
+                            className="flex-1 py-3 border border-border text-muted-foreground rounded-xl text-sm font-bold hover:bg-muted/50 transition-all">
                             Cancel
                         </button>
                         <button type="submit" disabled={loading}
@@ -321,8 +321,8 @@ export default function ClassesPage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">Classes</h1>
-                    <p className="text-slate-500 text-sm">Manage all school classes and teacher assignments</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">Classes</h1>
+                    <p className="text-muted-foreground text-sm">Manage all school classes and teacher assignments</p>
                 </div>
                 <button
                     onClick={() => { setEditingClass(undefined); setShowModal(true); }}
@@ -341,21 +341,21 @@ export default function ClassesPage() {
                     { label: 'Unassigned', value: unassignedClasses, icon: <BookOpen size={18} />, color: 'bg-red-500/10 text-red-400' },
                 ].map(card => (
                     <div key={card.label}
-                        className="rounded-2xl border border-white/5 p-4 flex items-start gap-3"
-                        style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+                        className="rounded-2xl border border-border p-4 flex items-start gap-3"
+                        data-card-surface="true">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${card.color}`}>
                             {card.icon}
                         </div>
                         <div>
                             {loading ? (
                                 <>
-                                    <div className="h-5 w-8 bg-white/5 rounded animate-pulse mb-1" />
-                                    <div className="h-3 w-16 bg-white/5 rounded animate-pulse" />
+                                    <div className="h-5 w-8 bg-muted/50 rounded animate-pulse mb-1" />
+                                    <div className="h-3 w-16 bg-muted/50 rounded animate-pulse" />
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-white text-lg font-black">{card.value}</p>
-                                    <p className="text-slate-400 text-xs">{card.label}</p>
+                                    <p className="text-foreground text-lg font-black">{card.value}</p>
+                                    <p className="text-muted-foreground text-xs">{card.label}</p>
                                 </>
                             )}
                         </div>
@@ -366,13 +366,13 @@ export default function ClassesPage() {
             {/* Filters */}
             <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1 max-w-xs">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input
                         type="text"
                         placeholder="Search classes..."
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50"
+                        className="w-full pl-9 pr-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50"
                     />
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -397,17 +397,17 @@ export default function ClassesPage() {
             {loading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {[1, 2, 3, 4, 5, 6].map(i => (
-                        <div key={i} className="h-40 bg-white/5 rounded-2xl animate-pulse" />
+                        <div key={i} className="h-40 bg-muted/50 rounded-2xl animate-pulse" />
                     ))}
                 </div>
             ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-24 text-center rounded-3xl border border-white/5"
-                    style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
-                    <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-slate-500 mb-4">
+                <div className="flex flex-col items-center justify-center py-24 text-center rounded-3xl border border-border"
+                    data-card-surface="true">
+                    <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground mb-4">
                         <GraduationCap size={32} />
                     </div>
-                    <h3 className="text-lg font-bold text-white mb-2">No Classes Found</h3>
-                    <p className="text-slate-500 text-sm max-w-sm mb-6">
+                    <h3 className="text-lg font-bold text-foreground mb-2">No Classes Found</h3>
+                    <p className="text-muted-foreground text-sm max-w-sm mb-6">
                         {search || filterLevel ? 'Try adjusting your filters.' : 'Get started by creating your first class.'}
                     </p>
                     {!search && !filterLevel && (

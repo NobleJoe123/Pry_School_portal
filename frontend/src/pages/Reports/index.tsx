@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+﻿import { useState, useEffect, useMemo } from 'react';
 import {
     Users, BookOpen, Award, FileText, CheckCircle,
     RefreshCw, Save, Search, Eye, X, Printer, Download, MapPin, Phone, History
@@ -498,8 +498,8 @@ export default function Reports() {
             {/* Screen Header - Hidden in Print */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">Report Cards Generator</h1>
-                    <p className="text-slate-500 text-sm">Generate, preview, print, and save termly report cards for pupils.</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">Report Cards Generator</h1>
+                    <p className="text-muted-foreground text-sm">Generate, preview, print, and save termly report cards for pupils.</p>
                     {isHistorical && (
                         <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold">
                             <History size={13} />
@@ -517,7 +517,7 @@ export default function Reports() {
                             </button>
                         )}
                         <button onClick={() => loadReportData(true)} disabled={refreshing}
-                            className="p-2.5 text-slate-400 hover:text-white bg-white/5 border border-white/10 rounded-xl transition-all">
+                            className="p-2.5 text-muted-foreground hover:text-foreground bg-muted/50 border border-border rounded-xl transition-all">
                             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
                         </button>
                         {success && (
@@ -530,11 +530,11 @@ export default function Reports() {
             </div>
 
             {/* Selection Filters - Hidden in Print */}
-            <div className="p-5 bg-white/[0.03] border border-white/[0.07] rounded-3xl print:hidden" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(245,158,11,0.02) 100%)' }}>
+            <div className="p-5 bg-muted/40 border border-border rounded-3xl print:hidden" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(245,158,11,0.02) 100%)' }}>
                 <div className="flex flex-wrap items-end gap-4">
                     {/* Class Filter */}
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                             <Users size={10} className="text-amber-500" /> Class
                         </label>
                         <FilterDropdown
@@ -548,7 +548,7 @@ export default function Reports() {
 
                     {/* Term Filter */}
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                             <FileText size={10} className="text-amber-500" /> Term
                         </label>
                         <FilterDropdown
@@ -566,15 +566,15 @@ export default function Reports() {
 
                     {/* Search */}
                     <div className="flex flex-col gap-1.5 flex-1 max-w-xs ml-auto">
-                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                             <Search size={10} className="text-amber-500" /> Search
                         </label>
                         <div className="relative">
-                            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                             <input
                                 type="text" value={search} onChange={e => setSearch(e.target.value)}
                                 placeholder="Name or admission no..."
-                                className="w-full pl-9 pr-4 py-2.5 bg-slate-900/80 border border-white/10 rounded-xl text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/40 transition-all"
+                                className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl text-xs text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/40 transition-all"
                             />
                         </div>
                     </div>
@@ -582,11 +582,11 @@ export default function Reports() {
 
                 {/* Active filter summary */}
                 {(selectedClassId || selectedTermId) && (
-                    <div className="mt-3 pt-3 border-t border-white/5 flex items-center gap-2 text-[10px] text-slate-500">
-                        <span className="text-slate-600">Showing:</span>
+                    <div className="mt-3 pt-3 border-t border-border flex items-center gap-2 text-[10px] text-muted-foreground">
+                        <span className="text-muted-foreground">Showing:</span>
                         {activeClass && <span className="px-2 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-full font-bold">{activeClass.name}</span>}
                         {activeTerm && <span className="px-2 py-0.5 bg-sky-500/10 text-sky-400 border border-sky-500/20 rounded-full font-bold">{activeTerm.name}</span>}
-                        <span className="ml-auto text-slate-600">{filtered.length} pupil{filtered.length !== 1 ? 's' : ''} found</span>
+                        <span className="ml-auto text-muted-foreground">{filtered.length} pupil{filtered.length !== 1 ? 's' : ''} found</span>
                     </div>
                 )}
             </div>
@@ -597,15 +597,15 @@ export default function Reports() {
                     <div className="premium-spinner" />
                 </div>
             ) : (
-                <div className="rounded-3xl border border-white/[0.07] overflow-hidden print:hidden" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.015) 100%)' }}>
+                <div className="rounded-3xl border border-border overflow-hidden print:hidden" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.015) 100%)' }}>
                     {/* Table Header Bar */}
-                    <div className="px-6 py-3.5 border-b border-white/5 flex items-center justify-between" style={{ background: 'rgba(245,158,11,0.04)' }}>
+                    <div className="px-6 py-3.5 border-b border-border flex items-center justify-between" style={{ background: 'rgba(245,158,11,0.04)' }}>
                         <div className="flex items-center gap-2">
                             <Award size={14} className="text-amber-500" />
-                            <span className="text-xs font-bold text-slate-300">Pupil Report Cards</span>
-                            <span className="px-2 py-0.5 bg-white/5 text-slate-500 rounded-full text-[10px] font-mono">{filtered.length} records</span>
+                            <span className="text-xs font-bold text-foreground/85">Pupil Report Cards</span>
+                            <span className="px-2 py-0.5 bg-muted/50 text-muted-foreground rounded-full text-[10px] font-mono">{filtered.length} records</span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
+                        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                             <span className="w-2 h-2 rounded-full bg-emerald-500/60"></span> Published
                             <span className="w-2 h-2 rounded-full bg-slate-600 ml-2"></span> Draft
                         </div>
@@ -615,12 +615,12 @@ export default function Reports() {
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr style={{ background: 'linear-gradient(90deg, rgba(245,158,11,0.06) 0%, rgba(255,255,255,0.02) 100%)' }}>
-                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-white/[0.06] whitespace-nowrap">Pupil</th>
-                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-white/[0.06] text-center whitespace-nowrap">Avg Score</th>
-                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-white/[0.06] whitespace-nowrap">Teacher Remark</th>
-                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-white/[0.06] whitespace-nowrap">Admin Remark</th>
-                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-white/[0.06] text-center whitespace-nowrap">Publish</th>
-                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-white/[0.06] text-center whitespace-nowrap">Actions</th>
+                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-border whitespace-nowrap">Pupil</th>
+                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-border text-center whitespace-nowrap">Avg Score</th>
+                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-border whitespace-nowrap">Teacher Remark</th>
+                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-border whitespace-nowrap">Admin Remark</th>
+                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-border text-center whitespace-nowrap">Publish</th>
+                                    <th className="px-6 py-3.5 text-[10px] font-black text-amber-500/80 uppercase tracking-[0.12em] border-b border-border text-center whitespace-nowrap">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="text-xs">
@@ -633,11 +633,11 @@ export default function Reports() {
                                     const avgNum = stats.average;
                                     const avgGrade = avgNum > 0 ? calculateGrade(avgNum) : '—';
                                     const gradeBadgeClasses = getGradeColor(avgGrade);
-                                    const gradeColor = gradeBadgeClasses.split(' ').find(c => c.startsWith('text-')) || 'text-slate-400';
+                                    const gradeColor = gradeBadgeClasses.split(' ').find(c => c.startsWith('text-')) || 'text-muted-foreground';
 
                                     return (
-                                        <tr key={student.id} className={`border-b border-white/[0.03] transition-all group ${isPub ? 'hover:bg-emerald-500/[0.02]' : 'hover:bg-white/[0.015]'
-                                            } ${rowIdx % 2 === 0 ? 'bg-transparent' : 'bg-white/[0.01]'}`}>
+                                        <tr key={student.id} className={`border-b border-border transition-all group ${isPub ? 'hover:bg-emerald-500/[0.02]' : 'hover:bg-white/[0.015]'
+                                            } ${rowIdx % 2 === 0 ? 'bg-transparent' : 'bg-muted/40'}`}>
                                             {/* Pupil Cell */}
                                             <td className="px-6 py-3.5">
                                                 <div className="flex items-center gap-3">
@@ -648,8 +648,8 @@ export default function Reports() {
                                                         {(student.first_name?.[0] || '?')}{(student.last_name?.[0] || '')}
                                                     </div>
                                                     <div>
-                                                        <p className="font-bold text-white leading-tight text-[13px]">{student.full_name}</p>
-                                                        <p className="text-[10px] text-slate-500 font-mono mt-0.5">{(student as any).student_profile?.admission_number || student.username}</p>
+                                                        <p className="font-bold text-foreground leading-tight text-[13px]">{student.full_name}</p>
+                                                        <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{(student as any).student_profile?.admission_number || student.username}</p>
                                                     </div>
                                                 </div>
                                             </td>
@@ -663,7 +663,7 @@ export default function Reports() {
                                                             {avgGrade}
                                                         </span>
                                                     </div>
-                                                ) : <span className="text-slate-600 font-mono">—</span>}
+                                                ) : <span className="text-muted-foreground font-mono">—</span>}
                                             </td>
 
                                             {/* Teacher Remark */}
@@ -674,10 +674,10 @@ export default function Reports() {
                                                         onChange={e => setTeacherRemarks({ ...teacherRemarks, [student.id]: e.target.value })}
                                                         placeholder="Add remark..."
                                                         disabled={rep?.is_published}
-                                                        className="w-full min-w-[140px] bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/40 focus:bg-white/[0.06] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                                                        className="w-full min-w-[140px] bg-muted/40 border border-border rounded-xl px-3 py-2 text-xs text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/40 focus:bg-muted/40 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                                                     />
                                                 ) : (
-                                                    <p className="text-slate-400 italic min-w-[130px] max-w-[180px] truncate text-[11px]" title={tRemark}>
+                                                    <p className="text-muted-foreground italic min-w-[130px] max-w-[180px] truncate text-[11px]" title={tRemark}>
                                                         {tRemark || <span className="text-slate-700 not-italic">—</span>}
                                                     </p>
                                                 )}
@@ -690,10 +690,10 @@ export default function Reports() {
                                                         type="text" value={aRemark}
                                                         onChange={e => setAdminRemarks({ ...adminRemarks, [student.id]: e.target.value })}
                                                         placeholder="Add remark..."
-                                                        className="w-full min-w-[140px] bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/40 focus:bg-white/[0.06] transition-all"
+                                                        className="w-full min-w-[140px] bg-muted/40 border border-border rounded-xl px-3 py-2 text-xs text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/40 focus:bg-muted/40 transition-all"
                                                     />
                                                 ) : (
-                                                    <p className="text-slate-400 italic min-w-[130px] max-w-[180px] truncate text-[11px]" title={aRemark}>
+                                                    <p className="text-muted-foreground italic min-w-[130px] max-w-[180px] truncate text-[11px]" title={aRemark}>
                                                         {aRemark || <span className="text-slate-700 not-italic">—</span>}
                                                     </p>
                                                 )}
@@ -712,7 +712,7 @@ export default function Reports() {
                                                             />
                                                             <div className={`w-9 h-5 rounded-full transition-all duration-300 border ${isPub
                                                                 ? 'bg-emerald-500 border-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.3)]'
-                                                                : 'bg-slate-800 border-white/10'
+                                                                : 'bg-muted border-border'
                                                                 }`}>
                                                                 <div className={`absolute top-0.5 w-4 h-4 rounded-full transition-all duration-300 shadow-md ${isPub
                                                                     ? 'translate-x-4 bg-white'
@@ -720,7 +720,7 @@ export default function Reports() {
                                                                     }`} />
                                                             </div>
                                                         </div>
-                                                        <span className={`text-[10px] font-black tracking-wide ${isPub ? 'text-emerald-400' : 'text-slate-500'
+                                                        <span className={`text-[10px] font-black tracking-wide ${isPub ? 'text-emerald-400' : 'text-muted-foreground'
                                                             }`}>{isPub ? 'Published' : 'Draft'}</span>
                                                     </label>
                                                 ) : (
@@ -729,7 +729,7 @@ export default function Reports() {
                                                             <CheckCircle size={8} /> Published
                                                         </span>
                                                     ) : (
-                                                        <span className="px-2.5 py-1 bg-white/[0.04] text-slate-500 border border-white/[0.08] rounded-full text-[9px] font-bold">Draft</span>
+                                                        <span className="px-2.5 py-1 bg-muted/40 text-muted-foreground border border-border rounded-full text-[9px] font-bold">Draft</span>
                                                     )
                                                 )}
                                             </td>
@@ -758,7 +758,7 @@ export default function Reports() {
                                                     )}
                                                     <button
                                                         onClick={() => setPreviewStudent(student)}
-                                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] text-slate-300 hover:text-white rounded-xl border border-white/[0.08] transition-all text-[10px] font-bold"
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-muted/40 hover:bg-white/[0.1] text-foreground/85 hover:text-foreground rounded-xl border border-border transition-all text-[10px] font-bold"
                                                         title="Preview report card"
                                                     >
                                                         <Eye size={11} /> View
@@ -772,7 +772,7 @@ export default function Reports() {
                                 {filtered.length === 0 && (
                                     <tr>
                                         <td colSpan={6} className="text-center py-20">
-                                            <div className="flex flex-col items-center gap-3 text-slate-600">
+                                            <div className="flex flex-col items-center gap-3 text-muted-foreground">
                                                 <Award size={32} className="opacity-20" />
                                                 <p className="text-sm font-semibold">No pupils found</p>
                                                 <p className="text-xs">Try changing the class or term filter above</p>
@@ -790,12 +790,12 @@ export default function Reports() {
             {previewStudent && previewData && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm print:relative print:p-0 print:bg-white print:backdrop-blur-none">
                     {/* Modal container */}
-                    <div className="relative w-full max-w-4xl h-[90vh] bg-slate-950 border border-white/10 rounded-3xl flex flex-col overflow-hidden shadow-2xl print:w-full print:h-auto print:bg-white print:border-none print:rounded-none print:shadow-none">
+                    <div className="relative w-full max-w-4xl h-[90vh] bg-background border border-border rounded-3xl flex flex-col overflow-hidden shadow-2xl print:w-full print:h-auto print:bg-white print:border-none print:rounded-none print:shadow-none">
                         {/* Header options inside Modal - Hidden in Print */}
-                        <div className="p-4 border-b border-white/5 flex items-center justify-between bg-slate-900/60 backdrop-blur-sm print:hidden shrink-0">
+                        <div className="p-4 border-b border-border flex items-center justify-between bg-card backdrop-blur-sm print:hidden shrink-0">
                             <div>
-                                <h3 className="text-white font-bold text-base">Report Card Preview</h3>
-                                <p className="text-slate-500 text-xs mt-0.5">Verify and output pupil report sheet.</p>
+                                <h3 className="text-foreground font-bold text-base">Report Card Preview</h3>
+                                <p className="text-muted-foreground text-xs mt-0.5">Verify and output pupil report sheet.</p>
                             </div>
                             <div className="flex items-center gap-2">
                                 {(!user || user.role !== 'teacher' || previewReportObj?.is_published) ? (
@@ -803,7 +803,7 @@ export default function Reports() {
                                         <button onClick={handlePrint} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black rounded-xl transition-all shadow-md">
                                             <Printer size={14} /> Print Report
                                         </button>
-                                        <button onClick={handleDownloadPDF} className="flex items-center gap-1.5 px-4 py-2 bg-white/5 hover:bg-white/10 text-white border border-white/15 text-xs font-bold rounded-xl transition-all">
+                                        <button onClick={handleDownloadPDF} className="flex items-center gap-1.5 px-4 py-2 bg-muted/50 hover:bg-muted text-white border border-border text-xs font-bold rounded-xl transition-all">
                                             <Download size={14} /> Download PDF
                                         </button>
                                     </>
@@ -813,14 +813,14 @@ export default function Reports() {
                                         Pending Admin Publication to Print/Download
                                     </div>
                                 )}
-                                <button onClick={() => setPreviewStudent(null)} className="p-2 text-slate-500 hover:text-white rounded-xl hover:bg-white/5 transition-all">
+                                <button onClick={() => setPreviewStudent(null)} className="p-2 text-muted-foreground hover:text-foreground rounded-xl hover:bg-muted/50 transition-all">
                                     <X size={20} />
                                 </button>
                             </div>
                         </div>
 
                         {/* Printable Area */}
-                        <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-900/40 p-6 flex justify-center print:bg-white print:p-0 print:overflow-visible">
+                        <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-card p-6 flex justify-center print:bg-white print:p-0 print:overflow-visible">
 
                             {/* ─── A4 Page Shell ─── */}
                             <div
@@ -1175,17 +1175,17 @@ export default function Reports() {
             {ratingStudent && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md" onClick={() => setRatingStudent(null)}>
                     <div
-                        className="relative w-full max-w-md bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden"
+                        className="relative w-full max-w-md bg-card border border-border rounded-3xl shadow-2xl overflow-hidden"
                         onClick={e => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="px-6 pt-6 pb-4 border-b border-white/[0.07]">
+                        <div className="px-6 pt-6 pb-4 border-b border-border">
                             <div className="flex items-start justify-between">
                                 <div>
-                                    <h3 className="text-white font-black text-base">Psychomotor Skills Rating</h3>
-                                    <p className="text-slate-400 text-xs mt-0.5">{ratingStudent.full_name}</p>
+                                    <h3 className="text-foreground font-black text-base">Psychomotor Skills Rating</h3>
+                                    <p className="text-muted-foreground text-xs mt-0.5">{ratingStudent.full_name}</p>
                                 </div>
-                                <button onClick={() => setRatingStudent(null)} className="text-slate-500 hover:text-white transition-colors p-1">
+                                <button onClick={() => setRatingStudent(null)} className="text-muted-foreground hover:text-foreground transition-colors p-1">
                                     <X size={18} />
                                 </button>
                             </div>
@@ -1198,7 +1198,7 @@ export default function Reports() {
                                 return (
                                     <div key={key}>
                                         <div className="flex items-center justify-between mb-1.5">
-                                            <label className="text-sm font-bold text-slate-300">{PSYCHOMOTOR_KEYS[key]}</label>
+                                            <label className="text-sm font-bold text-foreground/85">{PSYCHOMOTOR_KEYS[key]}</label>
                                             <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300">
                                                 {current} / 5
                                             </span>
@@ -1213,7 +1213,7 @@ export default function Reports() {
                                             className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
                                             style={{ accentColor: '#6366f1' }}
                                         />
-                                        <div className="flex justify-between text-[9px] text-slate-600 mt-0.5">
+                                        <div className="flex justify-between text-[9px] text-muted-foreground mt-0.5">
                                             <span>1 · Needs Work</span>
                                             <span>3 · Good</span>
                                             <span>5 · Excellent</span>
@@ -1224,10 +1224,10 @@ export default function Reports() {
                         </div>
 
                         {/* Footer Actions */}
-                        <div className="px-6 pb-6 pt-4 border-t border-white/[0.07] flex items-center justify-end gap-3">
+                        <div className="px-6 pb-6 pt-4 border-t border-border flex items-center justify-end gap-3">
                             <button
                                 onClick={() => setRatingStudent(null)}
-                                className="px-5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-slate-300 text-sm font-bold transition-all border border-white/[0.08]"
+                                className="px-5 py-2 rounded-xl bg-muted/40 hover:bg-muted text-foreground/85 text-sm font-bold transition-all border border-border"
                             >
                                 Cancel
                             </button>

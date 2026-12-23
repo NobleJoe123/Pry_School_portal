@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import {
     UploadCloud, BookOpen, Layers,
     FileText, CheckCircle, Clock, XCircle, FileDown, Plus, Trash2, Edit3, X, HelpCircle,
@@ -45,7 +45,7 @@ const statusStyle = (s: Material['status']) => {
         case 'rejected':
             return { text: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20', icon: <XCircle size={11} />, label: 'Rejected' };
         default:
-            return { text: 'text-slate-400', bg: 'bg-white/5 border-white/10', icon: <FileText size={11} />, label: 'Draft' };
+            return { text: 'text-muted-foreground', bg: 'bg-muted/50 border-border', icon: <FileText size={11} />, label: 'Draft' };
     }
 };
 
@@ -232,9 +232,9 @@ export default function UploadMaterials() {
     if (pageLoading) {
         return (
             <div className="space-y-4">
-                <div className="h-8 w-64 bg-white/5 rounded-xl animate-pulse" />
+                <div className="h-8 w-64 bg-muted/50 rounded-xl animate-pulse" />
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {[1, 2, 3].map(i => <div key={i} className="h-48 bg-white/5 rounded-3xl animate-pulse" />)}
+                    {[1, 2, 3].map(i => <div key={i} className="h-48 bg-muted/50 rounded-3xl animate-pulse" />)}
                 </div>
             </div>
         );
@@ -245,8 +245,8 @@ export default function UploadMaterials() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">Upload Lesson Notes & Materials</h1>
-                    <p className="text-slate-500 text-sm">Submit your curriculum objectives and download teaching materials</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">Upload Lesson Notes & Materials</h1>
+                    <p className="text-muted-foreground text-sm">Submit your curriculum objectives and download teaching materials</p>
                     {isHistorical && (
                         <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold">
                             <History size={13} />
@@ -259,7 +259,7 @@ export default function UploadMaterials() {
                     <div className="flex items-center gap-2">
                         <button
                             onClick={fetchMaterials}
-                            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all"
+                            className="p-2.5 rounded-xl bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
                             title="Refresh"
                         >
                             <RefreshCw size={15} />
@@ -280,13 +280,13 @@ export default function UploadMaterials() {
             {showForm && (
                 <form
                     onSubmit={(e) => handleSave(e, 'submitted')}
-                    className="bg-white/5 border border-white/5 rounded-3xl p-6 md:p-8 space-y-6"
+                    className="bg-muted/50 border border-border rounded-3xl p-6 md:p-8 space-y-6"
                 >
-                    <div className="flex items-center justify-between border-b border-white/5 pb-4">
-                        <h2 className="text-white font-bold text-lg">
+                    <div className="flex items-center justify-between border-b border-border pb-4">
+                        <h2 className="text-foreground font-bold text-lg">
                             {editingItem ? 'Edit Lesson Note' : 'New Lesson Note'}
                         </h2>
-                        <button type="button" onClick={resetForm} className="text-slate-400 hover:text-white transition-colors">
+                        <button type="button" onClick={resetForm} className="text-muted-foreground hover:text-foreground transition-colors">
                             <X size={20} />
                         </button>
                     </div>
@@ -325,45 +325,45 @@ export default function UploadMaterials() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">Topic *</label>
+                        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Topic *</label>
                         <input
                             type="text" required value={topic} onChange={e => setTopic(e.target.value)}
                             placeholder="e.g. Simple Additions, Photosynthesis, Reading and Alphabets…"
-                            className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50"
+                            className="w-full bg-background border border-border rounded-xl px-4 py-3.5 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50"
                         />
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">Lesson Objectives *</label>
+                            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Lesson Objectives *</label>
                             <textarea
                                 required rows={4} value={objectives} onChange={e => setObjectives(e.target.value)}
                                 placeholder="What should the pupils be able to do by the end of the class?"
-                                className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 resize-none"
+                                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 resize-none"
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">Activities</label>
+                            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Activities</label>
                             <textarea
                                 rows={4} value={activities} onChange={e => setActivities(e.target.value)}
                                 placeholder="Step-by-step description of lesson delivery activities…"
-                                className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 resize-none"
+                                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 resize-none"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">Evaluation / Assessment Method</label>
+                        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Evaluation / Assessment Method</label>
                         <textarea
                             rows={3} value={evaluation} onChange={e => setEvaluation(e.target.value)}
                             placeholder="How will you check if pupils understood the topic?"
-                            className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 resize-none"
+                            className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 resize-none"
                         />
                     </div>
 
                     {/* File Upload */}
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">
+                        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">
                             Lesson Note Document / Materials
                             {editingItem?.file_url && !selectedFile && (
                                 <a
@@ -377,7 +377,7 @@ export default function UploadMaterials() {
                             )}
                         </label>
                         <div
-                            className="border border-dashed border-white/10 rounded-2xl p-6 text-center hover:bg-white/[0.02] transition-colors relative cursor-pointer"
+                            className="border border-dashed border-border rounded-2xl p-6 text-center hover:bg-muted/40 transition-colors relative cursor-pointer"
                             onClick={() => fileInputRef.current?.click()}
                         >
                             <input
@@ -388,21 +388,21 @@ export default function UploadMaterials() {
                                 accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
                             />
                             <div className="flex flex-col items-center gap-2 pointer-events-none">
-                                <UploadCloud size={32} className="text-slate-500" />
-                                <p className="text-sm font-semibold text-slate-300">
+                                <UploadCloud size={32} className="text-muted-foreground" />
+                                <p className="text-sm font-semibold text-foreground/85">
                                     {selectedFile ? selectedFile.name : 'Drag & drop or click to choose file'}
                                 </p>
-                                <p className="text-xs text-slate-600">PDF, DOCX, PPTX, XLSX (Max 10 MB)</p>
+                                <p className="text-xs text-muted-foreground">PDF, DOCX, PPTX, XLSX (Max 10 MB)</p>
                             </div>
                         </div>
                     </div>
 
-                    <div className="flex justify-end gap-3 pt-4 border-t border-white/5">
+                    <div className="flex justify-end gap-3 pt-4 border-t border-border">
                         <button
                             type="button"
                             disabled={saving}
                             onClick={(e) => handleSave(e as any, 'draft')}
-                            className="px-6 py-3 rounded-xl border border-white/10 text-slate-400 hover:text-white hover:bg-white/5 text-sm font-semibold transition-all disabled:opacity-50"
+                            className="px-6 py-3 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 text-sm font-semibold transition-all disabled:opacity-50"
                         >
                             Save as Draft
                         </button>
@@ -423,41 +423,41 @@ export default function UploadMaterials() {
                     {materials.map(item => {
                         const style = statusStyle(item.status);
                         return (
-                            <div key={item.id} className="bg-white/[0.03] border border-white/5 rounded-3xl p-5 flex flex-col justify-between hover:border-white/10 transition-all">
+                            <div key={item.id} className="bg-muted/40 border border-border rounded-3xl p-5 flex flex-col justify-between hover:border-border transition-all">
                                 <div className="space-y-4">
                                     <div className="flex items-center justify-between">
                                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-bold ${style.bg} ${style.text}`}>
                                             {style.icon} {style.label}
                                         </span>
-                                        <span className="text-[10px] text-slate-500 font-mono">
+                                        <span className="text-[10px] text-muted-foreground font-mono">
                                             {new Date(item.created_at).toLocaleDateString()}
                                         </span>
                                     </div>
 
                                     <div>
-                                        <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase font-bold tracking-wider">
+                                        <div className="flex items-center gap-1.5 text-muted-foreground text-[10px] uppercase font-bold tracking-wider">
                                             <BookOpen size={10} />{item.subject_name}
                                             <span className="text-slate-700">•</span>
                                             <Layers size={10} />{item.class_name}
                                             <span className="text-slate-700">•</span>
                                             {item.week}
                                         </div>
-                                        <h3 className="text-white text-sm font-bold mt-1 leading-tight">{item.topic}</h3>
+                                        <h3 className="text-foreground text-sm font-bold mt-1 leading-tight">{item.topic}</h3>
                                     </div>
 
-                                    <p className="text-xs text-slate-400 line-clamp-2">
-                                        <span className="font-semibold text-slate-300">Obj: </span>{item.objectives}
+                                    <p className="text-xs text-muted-foreground line-clamp-2">
+                                        <span className="font-semibold text-foreground/85">Obj: </span>{item.objectives}
                                     </p>
 
                                     {item.file_url && (
-                                        <div className="p-2.5 bg-slate-950/60 border border-white/5 rounded-xl flex items-center justify-between">
+                                        <div className="p-2.5 bg-background border border-border rounded-xl flex items-center justify-between">
                                             <div className="flex items-center gap-2 min-w-0">
                                                 <FileText size={13} className="text-amber-500 shrink-0" />
-                                                <p className="text-[10px] text-slate-300 truncate font-mono">
+                                                <p className="text-[10px] text-foreground/85 truncate font-mono">
                                                     {item.file_url.split('/').pop()}
                                                 </p>
                                             </div>
-                                            <span className="text-[9px] text-slate-500 shrink-0 font-mono pl-2">{item.file_size || '–'}</span>
+                                            <span className="text-[9px] text-muted-foreground shrink-0 font-mono pl-2">{item.file_size || '–'}</span>
                                         </div>
                                     )}
 
@@ -469,20 +469,20 @@ export default function UploadMaterials() {
                                     )}
                                 </div>
 
-                                <div className="flex items-center justify-between border-t border-white/5 pt-4 mt-5">
+                                <div className="flex items-center justify-between border-t border-border pt-4 mt-5">
                                     <div className="flex gap-1.5">
                                         {item.status !== 'approved' && (
                                             <>
                                                 <button
                                                     onClick={() => handleEdit(item)}
-                                                    className="p-2 text-slate-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                                                    className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg transition-colors"
                                                     title="Edit"
                                                 >
                                                     <Edit3 size={14} />
                                                 </button>
                                                 <button
                                                     onClick={() => handleDelete(item.id)}
-                                                    className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                    className="p-2 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                                                     title="Delete"
                                                 >
                                                     <Trash2 size={14} />
@@ -508,7 +508,7 @@ export default function UploadMaterials() {
                     {materials.length === 0 && (
                         <div className="col-span-full py-20 text-center">
                             <HelpCircle size={40} className="mx-auto text-slate-700 mb-3" />
-                            <p className="text-slate-500 text-sm">No lesson notes uploaded yet.</p>
+                            <p className="text-muted-foreground text-sm">No lesson notes uploaded yet.</p>
                             <button onClick={() => setShowForm(true)} className="mt-4 text-xs font-bold text-amber-400 hover:underline">
                                 Create your first note now
                             </button>

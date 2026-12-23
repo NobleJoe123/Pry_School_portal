@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+﻿import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
     CreditCard, AlertCircle, CheckCircle, Clock, Filter,
     TrendingDown, Search, Users, X, DollarSign, Globe,
@@ -89,16 +89,16 @@ function DigitalReceiptModal({ payment, onClose }: DigitalReceiptModalProps) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md overflow-y-auto">
-            <div className="w-full max-w-2xl bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-full max-w-2xl bg-card border border-border rounded-3xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
                 {/* Modal Header */}
-                <div className="p-5 border-b border-white/10 flex items-center justify-between bg-white/[0.02] print:hidden">
+                <div className="p-5 border-b border-border flex items-center justify-between bg-muted/40 print:hidden">
                     <div className="flex items-center gap-2">
                         <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
                             <Receipt size={18} />
                         </div>
                         <div>
-                            <h2 className="text-base font-black text-white">Official Payment Receipt</h2>
-                            <p className="text-xs text-slate-400 font-mono">{receiptNo}</p>
+                            <h2 className="text-base font-black text-foreground">Official Payment Receipt</h2>
+                            <p className="text-xs text-muted-foreground font-mono">{receiptNo}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -110,7 +110,7 @@ function DigitalReceiptModal({ payment, onClose }: DigitalReceiptModalProps) {
                         </button>
                         <button
                             onClick={onClose}
-                            className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+                            className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-all"
                         >
                             <X size={18} />
                         </button>
@@ -118,24 +118,24 @@ function DigitalReceiptModal({ payment, onClose }: DigitalReceiptModalProps) {
                 </div>
 
                 {/* Printable Content Area */}
-                <div id="printable-receipt" className="p-8 space-y-6 bg-slate-900 text-slate-100 print:p-6 print:text-black print:bg-white">
+                <div id="printable-receipt" className="p-8 space-y-6 bg-card text-slate-100 print:p-6 print:text-black print:bg-white">
                     {/* School Banner */}
-                    <div className="flex items-start justify-between border-b border-white/10 pb-6 print:border-slate-300">
+                    <div className="flex items-start justify-between border-b border-border pb-6 print:border-slate-300">
                         <div>
                             <div className="flex items-center gap-2.5">
                                 <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-slate-950 font-black text-lg shadow-md">
                                     A
                                 </div>
                                 <div>
-                                    <h1 className="text-xl font-black text-white uppercase tracking-wide print:text-slate-900">
+                                    <h1 className="text-xl font-black text-foreground uppercase tracking-wide print:text-slate-900">
                                         Anyi Primary School
                                     </h1>
-                                    <p className="text-xs text-slate-400 font-medium print:text-slate-600">
+                                    <p className="text-xs text-muted-foreground font-medium print:text-muted-foreground">
                                         Excellence, Character & High Academic Standard
                                     </p>
                                 </div>
                             </div>
-                            <p className="text-[11px] text-slate-400 mt-2 print:text-slate-600">
+                            <p className="text-[11px] text-muted-foreground mt-2 print:text-muted-foreground">
                                 Official Digital Tuition & Fees Payment Voucher
                             </p>
                         </div>
@@ -143,66 +143,66 @@ function DigitalReceiptModal({ payment, onClose }: DigitalReceiptModalProps) {
                             <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-black rounded-full print:bg-emerald-50 print:text-emerald-700 print:border-emerald-200">
                                 <ShieldCheck size={12} /> OFFICIAL PAID RECEIPT
                             </span>
-                            <p className="text-xs text-slate-400 font-mono mt-1.5 print:text-slate-600">
+                            <p className="text-xs text-muted-foreground font-mono mt-1.5 print:text-muted-foreground">
                                 No: <strong className="text-white print:text-slate-900">{receiptNo}</strong>
                             </p>
-                            <p className="text-[11px] text-slate-400 mt-0.5 print:text-slate-600">{formattedDate}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 print:text-muted-foreground">{formattedDate}</p>
                         </div>
                     </div>
 
                     {/* Pupil & Transaction Meta */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-white/[0.02] border border-white/5 print:bg-slate-50 print:border-slate-200">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-muted/40 border border-border print:bg-slate-50 print:border-slate-200">
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider print:text-slate-500">Student Name</p>
-                            <p className="text-sm font-bold text-white mt-0.5 print:text-slate-900">{payment.student_name}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider print:text-muted-foreground">Student Name</p>
+                            <p className="text-sm font-bold text-foreground mt-0.5 print:text-slate-900">{payment.student_name}</p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider print:text-slate-500">Admission No.</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider print:text-muted-foreground">Admission No.</p>
                             <p className="text-sm font-bold text-amber-400 font-mono mt-0.5 print:text-amber-700">
                                 {payment.admission_number || '—'}
                             </p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider print:text-slate-500">Class</p>
-                            <p className="text-sm font-bold text-white mt-0.5 print:text-slate-900">{payment.class_name || 'Assigned Pupil'}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider print:text-muted-foreground">Class</p>
+                            <p className="text-sm font-bold text-foreground mt-0.5 print:text-slate-900">{payment.class_name || 'Assigned Pupil'}</p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider print:text-slate-500">Academic Term</p>
-                            <p className="text-sm font-bold text-white mt-0.5 print:text-slate-900">{payment.term_name || 'Current Term'}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider print:text-muted-foreground">Academic Term</p>
+                            <p className="text-sm font-bold text-foreground mt-0.5 print:text-slate-900">{payment.term_name || 'Current Term'}</p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider print:text-slate-500">Payment Channel</p>
-                            <p className="text-sm font-bold text-white mt-0.5 print:text-slate-900">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider print:text-muted-foreground">Payment Channel</p>
+                            <p className="text-sm font-bold text-foreground mt-0.5 print:text-slate-900">
                                 {PAYMENT_METHOD_LABELS[payment.payment_method] || payment.payment_method}
                             </p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider print:text-slate-500">Transaction ID</p>
-                            <p className="text-xs font-mono text-slate-300 truncate mt-0.5 print:text-slate-700">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider print:text-muted-foreground">Transaction ID</p>
+                            <p className="text-xs font-mono text-foreground/85 truncate mt-0.5 print:text-slate-700">
                                 {payment.transaction_id || receiptNo}
                             </p>
                         </div>
                     </div>
 
                     {/* Breakdown Table */}
-                    <div className="rounded-2xl border border-white/10 overflow-hidden print:border-slate-300">
+                    <div className="rounded-2xl border border-border overflow-hidden print:border-slate-300">
                         <table className="w-full text-left">
-                            <thead className="bg-white/[0.04] text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-white/10 print:bg-slate-100 print:text-slate-600 print:border-slate-300">
+                            <thead className="bg-muted/40 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border-b border-border print:bg-slate-100 print:text-muted-foreground print:border-slate-300">
                                 <tr>
                                     <th className="px-5 py-3">Fee Description</th>
                                     <th className="px-5 py-3 text-right">Fee Rate (₦)</th>
                                     <th className="px-5 py-3 text-right">Amount Paid (₦)</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-white/5 text-sm print:divide-slate-200">
+                            <tbody className="divide-y divide-border text-sm print:divide-slate-200">
                                 <tr>
                                     <td className="px-5 py-4">
-                                        <p className="font-bold text-white print:text-slate-900">{payment.fee_type_name || 'School Tuition / Levy'}</p>
-                                        <p className="text-xs text-slate-400 print:text-slate-500">
+                                        <p className="font-bold text-foreground print:text-slate-900">{payment.fee_type_name || 'School Tuition / Levy'}</p>
+                                        <p className="text-xs text-muted-foreground print:text-muted-foreground">
                                             {payment.term_name} {payment.academic_year_name ? `• ${payment.academic_year_name}` : ''}
                                         </p>
                                     </td>
-                                    <td className="px-5 py-4 text-right font-mono text-slate-300 print:text-slate-700">
+                                    <td className="px-5 py-4 text-right font-mono text-foreground/85 print:text-slate-700">
                                         {payment.fee_type_amount ? `₦${parseFloat(String(payment.fee_type_amount)).toLocaleString()}` : '—'}
                                     </td>
                                     <td className="px-5 py-4 text-right font-mono font-black text-emerald-400 print:text-emerald-700 text-base">
@@ -212,23 +212,23 @@ function DigitalReceiptModal({ payment, onClose }: DigitalReceiptModalProps) {
                             </tbody>
                         </table>
 
-                        <div className="p-5 bg-white/[0.02] border-t border-white/10 flex flex-col sm:flex-row justify-between items-end sm:items-center gap-3 print:bg-slate-50 print:border-slate-300">
+                        <div className="p-5 bg-muted/40 border-t border-border flex flex-col sm:flex-row justify-between items-end sm:items-center gap-3 print:bg-slate-50 print:border-slate-300">
                             <div>
                                 {payment.balance_after !== undefined && (
-                                    <p className="text-xs text-slate-400 print:text-slate-600">
+                                    <p className="text-xs text-muted-foreground print:text-muted-foreground">
                                         Remaining Balance on Fee:{' '}
                                         <strong className="text-white print:text-slate-900">
                                             ₦{parseFloat(payment.balance_after || '0').toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                                         </strong>
                                     </p>
                                 )}
-                                <p className="text-[10px] text-slate-500 mt-0.5 print:text-slate-500">
+                                <p className="text-[10px] text-muted-foreground mt-0.5 print:text-muted-foreground">
                                     {payment.received_by_name ? `Authorized By: ${payment.received_by_name}` : 'Verified via Automated School Gateway'}
                                 </p>
                             </div>
                             <div className="text-right">
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest print:text-slate-500">Total Paid</p>
-                                <p className="text-2xl font-black text-white font-mono print:text-slate-900">
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest print:text-muted-foreground">Total Paid</p>
+                                <p className="text-2xl font-black text-foreground font-mono print:text-slate-900">
                                     ₦{parseFloat(payment.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                                 </p>
                             </div>
@@ -236,12 +236,12 @@ function DigitalReceiptModal({ payment, onClose }: DigitalReceiptModalProps) {
                     </div>
 
                     {/* Seal & Authorization Note */}
-                    <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-white/5 text-slate-500 text-xs gap-4 print:border-slate-300 print:text-slate-600">
+                    <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-border text-muted-foreground text-xs gap-4 print:border-slate-300 print:text-muted-foreground">
                         <div className="flex items-center gap-2">
                             <ShieldCheck className="text-emerald-400 shrink-0" size={18} />
                             <span>This is a computer-generated digital receipt and requires no physical signature.</span>
                         </div>
-                        <div className="text-center sm:text-right font-mono text-[10px] text-slate-400">
+                        <div className="text-center sm:text-right font-mono text-[10px] text-muted-foreground">
                             VALIDATED BY ANYI ACADEMIC PORTAL
                         </div>
                     </div>
@@ -301,21 +301,21 @@ function ParentPayModal({ fee, onClose }: ParentPayModalProps) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-            <div className="w-full max-w-md bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                <div className="p-6 border-b border-white/5 flex items-center justify-between">
+            <div className="w-full max-w-md bg-card border border-border rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div className="p-6 border-b border-border flex items-center justify-between">
                     <div>
-                        <h2 className="text-lg font-bold text-white">Online Fee Payment</h2>
-                        <p className="text-xs text-slate-400 mt-0.5">{fee.student_name} — {fee.fee_type_name}</p>
+                        <h2 className="text-lg font-bold text-foreground">Online Fee Payment</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">{fee.student_name} — {fee.fee_type_name}</p>
                     </div>
-                    <button onClick={onClose} className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-all">
+                    <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-all">
                         <X size={18} />
                     </button>
                 </div>
 
-                <div className="p-6 bg-white/[0.02] border-b border-white/5">
+                <div className="p-6 bg-muted/40 border-b border-border">
                     <div className="text-center">
-                        <p className="text-xs text-slate-400">Total Outstanding Balance</p>
-                        <p className="text-3xl font-black text-white mt-1 font-mono">₦{balance.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</p>
+                        <p className="text-xs text-muted-foreground">Total Outstanding Balance</p>
+                        <p className="text-3xl font-black text-foreground mt-1 font-mono">₦{balance.toLocaleString('en-NG', { minimumFractionDigits: 2 })}</p>
                         <p className="text-[11px] text-amber-400 mt-1">{fee.term_name}</p>
                     </div>
                 </div>
@@ -329,9 +329,9 @@ function ParentPayModal({ fee, onClose }: ParentPayModalProps) {
                     )}
 
                     <div>
-                        <label className="block text-xs font-semibold text-slate-400 mb-2">Payment Amount (₦)</label>
+                        <label className="block text-xs font-semibold text-muted-foreground mb-2">Payment Amount (₦)</label>
                         <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">₦</span>
+                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-sm">₦</span>
                             <input
                                 type="number"
                                 min="1"
@@ -340,14 +340,14 @@ function ParentPayModal({ fee, onClose }: ParentPayModalProps) {
                                 value={amount}
                                 onChange={e => setAmount(e.target.value)}
                                 placeholder={`Full balance: ₦${balance.toLocaleString()}`}
-                                className="w-full pl-8 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500/50 font-mono"
+                                className="w-full pl-8 pr-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-amber-500/50 font-mono"
                             />
                         </div>
                         <div className="flex gap-2 mt-2">
                             {[balance * 0.25, balance * 0.5, balance].map((v, i) => (
                                 <button key={i} type="button"
                                     onClick={() => setAmount(String(Math.round(v)))}
-                                    className="flex-1 py-1.5 text-[10px] font-bold text-slate-400 bg-white/5 hover:bg-amber-500/10 hover:text-amber-400 border border-white/10 rounded-lg transition-all">
+                                    className="flex-1 py-1.5 text-[10px] font-bold text-muted-foreground bg-muted/50 hover:bg-amber-500/10 hover:text-amber-400 border border-border rounded-lg transition-all">
                                     {i === 0 ? '25%' : i === 1 ? '50%' : 'Full Amount'}
                                 </button>
                             ))}
@@ -356,7 +356,7 @@ function ParentPayModal({ fee, onClose }: ParentPayModalProps) {
 
                     <div className="p-4 bg-amber-500/5 border border-amber-500/10 rounded-2xl flex items-start gap-3">
                         <Globe className="text-amber-500 shrink-0 mt-0.5" size={16} />
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
                             You will be redirected to the secure Paystack checkout portal. You can complete payment using your debit card, bank transfer, USSD, or online banking.
                         </p>
                     </div>
@@ -560,10 +560,10 @@ export default function ParentFeePayments() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'DM Serif Display',serif" }}>
+                    <h1 className="text-2xl font-black text-foreground" style={{ fontFamily: "'DM Serif Display',serif" }}>
                         School Fees & Payments
                     </h1>
-                    <p className="text-slate-400 text-sm mt-1">
+                    <p className="text-muted-foreground text-sm mt-1">
                         Track tuition billing schedules, verify cleared records, and download official payment receipts
                     </p>
                 </div>
@@ -571,7 +571,7 @@ export default function ParentFeePayments() {
                     <button
                         onClick={() => loadData(true)}
                         disabled={refreshing}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-muted/50 hover:bg-muted text-foreground/85 hover:text-foreground border border-border rounded-xl text-xs font-bold transition-all disabled:opacity-50"
                     >
                         <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
                         <span>Refresh Data</span>
@@ -585,8 +585,8 @@ export default function ParentFeePayments() {
                     <div className="flex items-center gap-3">
                         <div className="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
                         <div>
-                            <p className="text-white text-sm font-bold">Verifying Gateway Transaction...</p>
-                            <p className="text-slate-400 text-xs mt-0.5">Please do not close this window while we verify your transaction with Paystack.</p>
+                            <p className="text-foreground text-sm font-bold">Verifying Gateway Transaction...</p>
+                            <p className="text-muted-foreground text-xs mt-0.5">Please do not close this window while we verify your transaction with Paystack.</p>
                         </div>
                     </div>
                 </div>
@@ -602,10 +602,10 @@ export default function ParentFeePayments() {
                         {verificationResult.success ? <CheckCircle size={20} className="shrink-0 mt-0.5" /> : <AlertCircle size={20} className="shrink-0 mt-0.5" />}
                         <div>
                             <p className="font-bold text-sm">{verificationResult.success ? 'Payment Verified Successfully!' : 'Verification Notice'}</p>
-                            <p className="text-xs text-slate-300 mt-0.5">{verificationResult.message}</p>
+                            <p className="text-xs text-foreground/85 mt-0.5">{verificationResult.message}</p>
                         </div>
                     </div>
-                    <button onClick={() => setVerificationResult(null)} className="text-slate-400 hover:text-white transition-colors">
+                    <button onClick={() => setVerificationResult(null)} className="text-muted-foreground hover:text-foreground transition-colors">
                         <X size={16} />
                     </button>
                 </div>
@@ -640,21 +640,21 @@ export default function ParentFeePayments() {
                     },
                 ].map(card => (
                     <div key={card.label}
-                        className="rounded-2xl border border-white/5 p-5 flex items-start gap-4 transition-all hover:border-white/10"
-                        style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+                        className="rounded-2xl border border-border p-5 flex items-start gap-4 transition-all hover:border-border"
+                        data-card-surface="true">
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${card.color}`}>
                             {card.icon}
                         </div>
                         <div className="min-w-0">
                             {loading ? (
                                 <>
-                                    <div className="h-6 w-20 bg-white/5 rounded animate-pulse mb-1" />
-                                    <div className="h-3 w-24 bg-white/5 rounded animate-pulse" />
+                                    <div className="h-6 w-20 bg-muted/50 rounded animate-pulse mb-1" />
+                                    <div className="h-3 w-24 bg-muted/50 rounded animate-pulse" />
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-white text-xl font-black font-mono truncate">{card.value}</p>
-                                    <p className="text-slate-400 text-xs mt-0.5">{card.label}</p>
+                                    <p className="text-foreground text-xl font-black font-mono truncate">{card.value}</p>
+                                    <p className="text-muted-foreground text-xs mt-0.5">{card.label}</p>
                                 </>
                             )}
                         </div>
@@ -664,8 +664,8 @@ export default function ParentFeePayments() {
 
             {/* Child-level Breakdown Overview (if multiple pupils exist) */}
             {childrenList.length > 1 && (
-                <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.01]">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Enrolled Pupils Summary</p>
+                <div className="p-5 rounded-2xl border border-border bg-muted/40">
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">Enrolled Pupils Summary</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {childrenList.map(child => {
                             const childFees = fees.filter(f => f.student === child.id);
@@ -680,7 +680,7 @@ export default function ParentFeePayments() {
                                     className={`p-4 rounded-xl border text-left transition-all ${
                                         isSelected
                                             ? 'bg-amber-500/10 border-amber-500/40 shadow-lg shadow-amber-500/10'
-                                            : 'bg-white/[0.02] border-white/5 hover:border-white/15'
+                                            : 'bg-muted/40 border-border hover:border-border'
                                     }`}
                                 >
                                     <div className="flex items-center justify-between">
@@ -689,8 +689,8 @@ export default function ParentFeePayments() {
                                                 {child.name[0]}
                                             </div>
                                             <div>
-                                                <p className="text-white font-bold text-xs truncate">{child.name}</p>
-                                                <p className="text-[10px] text-slate-500">{child.class_name || 'Pupil'}</p>
+                                                <p className="text-foreground font-bold text-xs truncate">{child.name}</p>
+                                                <p className="text-[10px] text-muted-foreground">{child.class_name || 'Pupil'}</p>
                                             </div>
                                         </div>
                                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
@@ -699,9 +699,9 @@ export default function ParentFeePayments() {
                                             {childOwed > 0 ? 'Pending' : 'Cleared'}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between items-center text-[11px] mt-3 pt-2 border-t border-white/5">
-                                        <span className="text-slate-400">Balance: <strong className="text-white">₦{childOwed.toLocaleString()}</strong></span>
-                                        <span className="text-slate-400">Paid: <strong className="text-emerald-400">₦{childPaid.toLocaleString()}</strong></span>
+                                    <div className="flex justify-between items-center text-[11px] mt-3 pt-2 border-t border-border">
+                                        <span className="text-muted-foreground">Balance: <strong className="text-white">₦{childOwed.toLocaleString()}</strong></span>
+                                        <span className="text-muted-foreground">Paid: <strong className="text-emerald-400">₦{childPaid.toLocaleString()}</strong></span>
                                     </div>
                                 </button>
                             );
@@ -711,7 +711,7 @@ export default function ParentFeePayments() {
             )}
 
             {/* Navigation Tabs */}
-            <div className="flex items-center gap-2 border-b border-white/5 pb-2">
+            <div className="flex items-center gap-2 border-b border-border pb-2">
                 {[
                     { key: 'fees', label: 'Fee Billing Records', count: fees.length },
                     { key: 'history', label: 'Payment History & Receipts', count: payments.length },
@@ -722,13 +722,13 @@ export default function ParentFeePayments() {
                         className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all ${
                             activeTab === tab.key
                                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
-                                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                         }`}
                     >
                         <span>{tab.label}</span>
                         {tab.count > 0 && (
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                activeTab === tab.key ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-slate-300'
+                                activeTab === tab.key ? 'bg-background text-slate-950' : 'bg-muted text-foreground/85'
                             }`}>
                                 {tab.count}
                             </span>
@@ -740,13 +740,13 @@ export default function ParentFeePayments() {
             {/* Filter Bar */}
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
-                    <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input
                         type="text"
                         placeholder="Search child name, fee type, receipt no..."
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500/50"
+                        className="w-full pl-10 pr-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50"
                     />
                 </div>
 
@@ -757,7 +757,7 @@ export default function ParentFeePayments() {
                             value={selectedChild}
                             onChange={e => setSelectedChild(e.target.value)}
                             aria-label="Filter by Pupil"
-                            className="px-3 py-2 text-xs font-semibold bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500"
+                            className="px-3 py-2 text-xs font-semibold bg-card border border-border rounded-xl text-foreground focus:outline-none focus:border-amber-500"
                         >
                             <option value="all">All Pupils</option>
                             {childrenList.map(c => (
@@ -772,7 +772,7 @@ export default function ParentFeePayments() {
                             value={selectedTerm}
                             onChange={e => setSelectedTerm(e.target.value)}
                             aria-label="Filter by Academic Term"
-                            className="px-3 py-2 text-xs font-semibold bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500"
+                            className="px-3 py-2 text-xs font-semibold bg-card border border-border rounded-xl text-foreground focus:outline-none focus:border-amber-500"
                         >
                             <option value="all">All Terms</option>
                             {termsList.map(t => (
@@ -783,7 +783,7 @@ export default function ParentFeePayments() {
 
                     {/* Status Filter Buttons (for Fees tab) */}
                     {activeTab === 'fees' && (
-                        <div className="flex gap-1 bg-white/5 p-1 rounded-xl border border-white/5">
+                        <div className="flex gap-1 bg-muted/50 p-1 rounded-xl border border-border">
                             {(['all', 'outstanding', 'partial', 'paid'] as const).map(f => (
                                 <button
                                     key={f}
@@ -791,7 +791,7 @@ export default function ParentFeePayments() {
                                     className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all ${
                                         filter === f
                                             ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                                            : 'text-slate-400 hover:text-white'
+                                            : 'text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
                                     {f}
@@ -804,19 +804,19 @@ export default function ParentFeePayments() {
 
             {/* Fee Invoices & Records Table */}
             {activeTab === 'fees' && (
-                <div className="rounded-3xl border border-white/5 overflow-hidden"
-                    style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+                <div className="rounded-3xl border border-border overflow-hidden"
+                    data-card-surface="true">
                     {loading ? (
                         <div className="p-6 space-y-4">
-                            {[1, 2, 3].map(i => <div key={i} className="h-14 bg-white/5 rounded-xl animate-pulse" />)}
+                            {[1, 2, 3].map(i => <div key={i} className="h-14 bg-muted/50 rounded-xl animate-pulse" />)}
                         </div>
                     ) : filteredFees.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-slate-500 mb-4">
+                            <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground mb-4">
                                 <CreditCard size={32} />
                             </div>
-                            <h3 className="text-lg font-bold text-white mb-1">No Fee Invoices Found</h3>
-                            <p className="text-slate-400 text-sm max-w-sm">
+                            <h3 className="text-lg font-bold text-foreground mb-1">No Fee Invoices Found</h3>
+                            <p className="text-muted-foreground text-sm max-w-sm">
                                 {search || filter !== 'all' || selectedChild !== 'all'
                                     ? 'No records match the chosen filter parameters.'
                                     : 'Fee schedules assigned to your enrolled children will appear here.'}
@@ -826,7 +826,7 @@ export default function ParentFeePayments() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left">
                                 <thead>
-                                    <tr className="text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-white/5 bg-white/[0.02]">
+                                    <tr className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest border-b border-border bg-muted/40">
                                         <th className="px-6 py-4">Pupil</th>
                                         <th className="px-6 py-4">Fee Item</th>
                                         <th className="px-6 py-4">Academic Term</th>
@@ -836,34 +836,34 @@ export default function ParentFeePayments() {
                                         <th className="px-6 py-4 text-right">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody className="text-sm divide-y divide-white/[0.03]">
+                                <tbody className="text-sm divide-y divide-border">
                                     {filteredFees.map(fee => {
                                         const cfg = STATUS_CONFIG[fee.status] || STATUS_CONFIG.outstanding;
                                         return (
-                                            <tr key={fee.id} className="hover:bg-white/[0.02] transition-all">
+                                            <tr key={fee.id} className="hover:bg-muted/40 transition-all">
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-2.5">
                                                         <div className="w-8 h-8 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
                                                             <Users size={14} className="text-amber-400" />
                                                         </div>
                                                         <div>
-                                                            <p className="text-white font-bold">{fee.student_name}</p>
-                                                            <p className="text-slate-500 text-[11px] mt-0.5">
+                                                            <p className="text-foreground font-bold">{fee.student_name}</p>
+                                                            <p className="text-muted-foreground text-[11px] mt-0.5">
                                                                 {fee.class_name || 'Enrolled Pupil'} {fee.admission_number ? `• ${fee.admission_number}` : ''}
                                                             </p>
                                                         </div>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    <span className="text-slate-200 font-semibold">{fee.fee_type_name}</span>
+                                                    <span className="text-foreground font-semibold">{fee.fee_type_name}</span>
                                                 </td>
-                                                <td className="px-6 py-4 text-slate-400 text-xs">
+                                                <td className="px-6 py-4 text-muted-foreground text-xs">
                                                     {fee.term_name}
                                                 </td>
-                                                <td className="px-6 py-4 font-mono text-slate-300">
+                                                <td className="px-6 py-4 font-mono text-foreground/85">
                                                     {fee.fee_type_amount ? `₦${parseFloat(String(fee.fee_type_amount)).toLocaleString()}` : '—'}
                                                 </td>
-                                                <td className="px-6 py-4 font-mono font-bold text-white">
+                                                <td className="px-6 py-4 font-mono font-bold text-foreground">
                                                     {fee.status !== 'paid' ? (
                                                         <span className="text-red-400">₦{parseFloat(fee.balance).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
                                                     ) : (
@@ -887,7 +887,7 @@ export default function ParentFeePayments() {
                                                     ) : (
                                                         <button
                                                             onClick={() => openReceiptForFee(fee)}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 rounded-xl text-xs font-bold transition-all"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-muted/50 hover:bg-muted text-foreground/85 hover:text-foreground border border-border rounded-xl text-xs font-bold transition-all"
                                                         >
                                                             <Receipt size={13} className="text-emerald-400" /> View Receipt
                                                         </button>
@@ -905,19 +905,19 @@ export default function ParentFeePayments() {
 
             {/* Payment History Table */}
             {activeTab === 'history' && (
-                <div className="rounded-3xl border border-white/5 overflow-hidden"
-                    style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+                <div className="rounded-3xl border border-border overflow-hidden"
+                    data-card-surface="true">
                     {loading ? (
                         <div className="p-6 space-y-4">
-                            {[1, 2, 3].map(i => <div key={i} className="h-14 bg-white/5 rounded-xl animate-pulse" />)}
+                            {[1, 2, 3].map(i => <div key={i} className="h-14 bg-muted/50 rounded-xl animate-pulse" />)}
                         </div>
                     ) : filteredPayments.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-slate-500 mb-4">
+                            <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground mb-4">
                                 <Receipt size={32} />
                             </div>
-                            <h3 className="text-lg font-bold text-white mb-1">No Payment History</h3>
-                            <p className="text-slate-400 text-sm max-w-sm">
+                            <h3 className="text-lg font-bold text-foreground mb-1">No Payment History</h3>
+                            <p className="text-muted-foreground text-sm max-w-sm">
                                 Verified payment transactions will appear here with downloadable official receipts.
                             </p>
                         </div>
@@ -925,7 +925,7 @@ export default function ParentFeePayments() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left">
                                 <thead>
-                                    <tr className="text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-white/5 bg-white/[0.02]">
+                                    <tr className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest border-b border-border bg-muted/40">
                                         <th className="px-6 py-4">Pupil</th>
                                         <th className="px-6 py-4">Receipt No.</th>
                                         <th className="px-6 py-4">Date</th>
@@ -935,24 +935,24 @@ export default function ParentFeePayments() {
                                         <th className="px-6 py-4 text-right">Receipt</th>
                                     </tr>
                                 </thead>
-                                <tbody className="text-sm divide-y divide-white/[0.03]">
+                                <tbody className="text-sm divide-y divide-border">
                                     {filteredPayments.map(payment => (
-                                        <tr key={payment.id} className="hover:bg-white/[0.02] transition-all">
+                                        <tr key={payment.id} className="hover:bg-muted/40 transition-all">
                                             <td className="px-6 py-4">
-                                                <p className="text-white font-bold">{payment.student_name}</p>
-                                                <p className="text-slate-500 text-[10px]">{payment.class_name || payment.fee_type_name || 'Enrolled Pupil'}</p>
+                                                <p className="text-foreground font-bold">{payment.student_name}</p>
+                                                <p className="text-muted-foreground text-[10px]">{payment.class_name || payment.fee_type_name || 'Enrolled Pupil'}</p>
                                             </td>
                                             <td className="px-6 py-4 font-mono font-semibold text-amber-400 text-xs">
                                                 {payment.receipt_number || `REC-${payment.id.slice(0, 8).toUpperCase()}`}
                                             </td>
-                                            <td className="px-6 py-4 text-slate-400 text-xs">
+                                            <td className="px-6 py-4 text-muted-foreground text-xs">
                                                 {new Date(payment.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                                             </td>
                                             <td className="px-6 py-4 text-emerald-400 font-mono font-bold">
                                                 ₦{parseFloat(payment.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 text-slate-300 text-xs font-semibold">
+                                                <span className="px-2.5 py-1 rounded-lg bg-muted/50 border border-border text-foreground/85 text-xs font-semibold">
                                                     {PAYMENT_METHOD_LABELS[payment.payment_method] || payment.payment_method}
                                                 </span>
                                             </td>
@@ -982,7 +982,7 @@ export default function ParentFeePayments() {
                                                             message: `This payment of ₦${parseFloat(payment.amount).toLocaleString()} (${payment.payment_method}) is pending verification by the school bursar. The official digital receipt will be available here immediately upon confirmation.`,
                                                             variant: 'info'
                                                         })}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 rounded-xl text-xs font-bold transition-all"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border rounded-xl text-xs font-bold transition-all"
                                                     >
                                                         <Clock size={13} className="text-amber-400" /> Pending Review
                                                     </button>

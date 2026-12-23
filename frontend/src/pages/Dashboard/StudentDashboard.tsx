@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     BookOpen, CalendarCheck, CreditCard, Bell, Award,
@@ -96,7 +96,7 @@ export default function StudentDashboard() {
     })();
 
     const getGrade = (pct: number | null) => {
-        if (pct === null) return { letter: '—', color: 'text-slate-400' };
+        if (pct === null) return { letter: '—', color: 'text-muted-foreground' };
         const letter = calculateGrade(pct);
         const colorMap: Record<string, string> = {
             'A': 'text-emerald-400',
@@ -131,10 +131,10 @@ export default function StudentDashboard() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">
+                    <h1 className="text-2xl font-black text-foreground font-serif">
                         Welcome back, <span className="text-amber-400">{user?.first_name}</span> 👋
                     </h1>
-                    <p className="text-slate-500 text-sm mt-1">
+                    <p className="text-muted-foreground text-sm mt-1">
                         {currentTerm ? `${currentTerm.name} · ${currentTerm.academic_year_name}` : 'Your academic overview'}
                     </p>
                 </div>

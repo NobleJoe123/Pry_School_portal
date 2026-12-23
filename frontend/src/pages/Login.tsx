@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Eye, EyeOff, ArrowLeft, Sun, Moon } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useTenant } from '../context/TenantContext';
 import type { User, UserRole, EnrollmentStatus } from '../types';
 import hero from '../assets/Hero1.jpg';
 import SkulifyLogo from '../components/ui/SkulifyLogo';
 import SkulifyLoader from '../components/ui/SkulifyLoader';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import EnrollmentPendingModal from '../components/EnrollmentPendingModal';
 import EnrollmentAdmissionModal from '../components/EnrollmentAdmissionModal';
 import TeacherFirstLoginModal from '../components/TeacherFirstLoginModal';
@@ -23,14 +23,13 @@ const ROLE_ROUTES: Record<UserRole, string> = {
 function LeftPanel() {
   const { tenant } = useTenant();
   const roles: { label: string; color: string }[] = [
-    { label: 'Admin', color: 'bg-blue-500/20 text-blue-200 border-blue-400/40' },
     { label: 'Teacher', color: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
     { label: 'Parent', color: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
     { label: 'Pupil', color: 'bg-white/10 text-slate-200 border-white/25' },
   ];
 
   return (
-    <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 overflow-hidden bg-panel-dark">
+    <div className="dark hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 overflow-hidden bg-panel-dark">
       <img src={hero} alt="Campus backdrop" className="absolute inset-0 w-full h-full object-cover opacity-40" />
       <div className="absolute inset-0 bg-gradient-to-br from-[#07111f]/90 via-[#0d2142]/80 to-[#06201a]/80" />
 
@@ -51,7 +50,7 @@ function LeftPanel() {
           Leaders.
         </h1>
         <p className="text-slate-300 text-sm leading-relaxed max-w-sm">
-          Sign in to {tenant.name} on {tenant.platformName} for attendance, scores, fee payments, and term reports.
+          Sign in to Skulify for attendance, scores, fee payments, and term reports.
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
           {roles.map((r) => (
@@ -70,8 +69,7 @@ function LeftPanel() {
 }
 
 export default function Login() {
-  const { login, user, refreshUser } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
+  const { login, logout, user, refreshUser } = useAuth();
   const { tenant } = useTenant();
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,9 +96,15 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const result = await login({ identifier, password });
+      const result = await login({ identifier, password, portal: 'user' });
       const loggedInUser = result.user;
       const status = result.enrollmentStatus;
+
+      if (loggedInUser.role === 'admin') {
+        await logout();
+        setError('Administrator accounts cannot sign in here. Please use the Administrator Portal.');
+        return;
+      }
 
       if (loggedInUser.role === 'parent' && status) {
         setEnrollmentStatus(status);
@@ -136,9 +140,7 @@ export default function Login() {
       const isParentRoute = destination.startsWith('/parent');
       const isStudentRoute = destination.startsWith('/student');
 
-      if (loggedInUser.role === 'admin' && (isTeacherRoute || isParentRoute || isStudentRoute)) {
-        destination = ROLE_ROUTES.admin;
-      } else if (loggedInUser.role === 'teacher' && (isAdminRoute || isParentRoute || isStudentRoute)) {
+      if (loggedInUser.role === 'teacher' && (isAdminRoute || isParentRoute || isStudentRoute)) {
         destination = ROLE_ROUTES.teacher;
       } else if (loggedInUser.role === 'parent' && (isAdminRoute || isTeacherRoute || isStudentRoute)) {
         destination = ROLE_ROUTES.parent;
@@ -166,14 +168,7 @@ export default function Login() {
           >
             Home
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground"
-          >
-            {isDark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
+          <ThemeToggle />
         </div>
 
         <div className="w-full max-w-md auth-glass rounded-3xl p-6 sm:p-8 animate-modal-in">
@@ -264,12 +259,6 @@ export default function Login() {
               Applying for admission?{' '}
               <Link to="/enrol" className="text-primary hover:underline font-semibold">
                 Enrol Now
-              </Link>
-            </p>
-            <p className="text-xs">
-              School Administrator?{' '}
-              <Link to="/admin/login" className="text-success hover:underline font-semibold">
-                Admin Login
               </Link>
             </p>
           </div>

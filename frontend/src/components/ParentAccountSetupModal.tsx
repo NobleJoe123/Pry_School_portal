@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+﻿import { useState, type FormEvent } from 'react';
 import {
     Lock, Eye, EyeOff, CheckCircle,
     AlertTriangle, ArrowRight, KeyRound, ShieldCheck, AtSign
@@ -95,7 +95,7 @@ export default function ParentAccountSetupModal({
     };
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4 bg-background backdrop-blur-md">
             <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-card text-card-foreground border border-border overflow-hidden shadow-2xl">
                 <div className="h-1 w-full bg-gradient-to-r from-primary via-sky-500 to-success" />
 

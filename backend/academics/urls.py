@@ -5,7 +5,7 @@ from .views import (
     ClassLevelViewSet, SchoolClassViewSet, SubjectViewSet,
     AssessmentTypeViewSet, AssessmentViewSet, StudentScoreViewSet,
     ReportCardViewSet, SchoolEventViewSet, LessonMaterialViewSet,
-    BehaviorNoteViewSet,
+    BehaviorNoteViewSet, ExamHallViewSet, ClassHistoryAccessViewSet,
     grading_scale_view
 )
 
@@ -22,6 +22,8 @@ router.register(r'report-cards', ReportCardViewSet)
 router.register(r'events', SchoolEventViewSet)
 router.register(r'materials', LessonMaterialViewSet)
 router.register(r'behavior-notes', BehaviorNoteViewSet, basename='behavior-notes')
+router.register(r'exam-halls', ExamHallViewSet, basename='exam-halls')
+router.register(r'history-access', ClassHistoryAccessViewSet, basename='history-access')
 
 urlpatterns = [
     path('grading-scale/', grading_scale_view, name='grading_scale'),

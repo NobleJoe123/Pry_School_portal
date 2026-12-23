@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Bell, Menu, Check, CalendarDays, Wifi, WifiOff, CloudUpload,
@@ -228,7 +228,7 @@ export default function Navbar({ onMenuClick, title = 'Dashboard', showMenuIcon 
                 {/* User Pill */}
                 {user && (
                     <div className="flex items-center gap-2.5 pl-2.5 border-l border-border">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white text-xs font-bold select-none">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-foreground text-xs font-bold select-none">
                             {user.first_name?.[0] || '?'}
                             {user.last_name?.[0] || ''}
                         </div>

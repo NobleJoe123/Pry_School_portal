@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import {
     CalendarCheck, CheckCircle, XCircle, Clock, Search,
     Save, RotateCcw, AlertCircle, Users, Lock, Send,
@@ -204,10 +204,10 @@ export default function TeacherAttendance() {
         <div className="space-y-6 max-w-screen-xl">
             {/* Header */}
             <div>
-                <h2 className="text-white text-2xl font-black" style={{ fontFamily: "'DM Serif Display', serif" }}>
+                <h2 className="text-foreground text-2xl font-black" style={{ fontFamily: "'DM Serif Display', serif" }}>
                     Mark Attendance
                 </h2>
-                <p className="text-slate-500 text-sm mt-0.5">{today}</p>
+                <p className="text-muted-foreground text-sm mt-0.5">{today}</p>
             </div>
 
             {/* Class Selector (if multiple) */}
@@ -219,7 +219,7 @@ export default function TeacherAttendance() {
                             onClick={() => setSelectedClassId(cls.id)}
                             className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${selectedClassId === cls.id
                                     ? 'bg-amber-500 text-slate-950 border-amber-400'
-                                    : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/20 hover:text-white'
+                                    : 'bg-muted/50 text-muted-foreground border-border hover:border-border hover:text-foreground'
                                 }`}
                         >
                             {cls.name}
@@ -234,7 +234,7 @@ export default function TeacherAttendance() {
                     <Lock size={18} className="text-emerald-400 shrink-0 mt-0.5" />
                     <div>
                         <p className="text-emerald-400 font-bold text-sm">Attendance Submitted & Locked</p>
-                        <p className="text-slate-400 text-xs mt-0.5">
+                        <p className="text-muted-foreground text-xs mt-0.5">
                             Today's attendance for <strong className="text-white">{selectedClass?.name}</strong> has been submitted.
                             Contact the Administrator to reopen it if changes are needed.
                         </p>
@@ -255,7 +255,7 @@ export default function TeacherAttendance() {
                     <div className="flex-1">
                         <p className="text-red-400 text-sm font-medium">{error}</p>
                     </div>
-                    <button onClick={() => setError('')} className="text-slate-500 hover:text-white">✕</button>
+                    <button onClick={() => setError('')} className="text-muted-foreground hover:text-foreground">✕</button>
                 </div>
             )}
 
@@ -263,15 +263,15 @@ export default function TeacherAttendance() {
             {!loading && totalCount > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     {[
-                        { label: 'Total Pupils', count: totalCount, color: 'text-white', bg: 'bg-white/5 border-white/10' },
+                        { label: 'Total Pupils', count: totalCount, color: 'text-white', bg: 'bg-muted/50 border-border' },
                         { label: 'Marked', count: markedCount, color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
                         { label: 'Present', count: presentCount, color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/20' },
                         { label: 'Absent', count: absentCount, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
                     ].map(({ label, count, color, bg }) => (
                         <div key={label} className={`rounded-2xl border p-4 text-center ${bg}`}
-                            style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+                            data-card-surface="true">
                             <p className={`text-2xl font-black ${color}`}>{count}</p>
-                            <p className="text-slate-400 text-xs mt-1">{label}</p>
+                            <p className="text-muted-foreground text-xs mt-1">{label}</p>
                         </div>
                     ))}
                 </div>
@@ -280,11 +280,11 @@ export default function TeacherAttendance() {
             {/* Progress Bar */}
             {!loading && totalCount > 0 && (
                 <div>
-                    <div className="flex justify-between text-xs text-slate-500 mb-1.5">
+                    <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
                         <span>Marking Progress</span>
-                        <span className="text-white font-bold">{markedCount}/{totalCount} marked</span>
+                        <span className="text-foreground font-bold">{markedCount}/{totalCount} marked</span>
                     </div>
-                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                    <div className="h-2 bg-muted/50 rounded-full overflow-hidden">
                         <div
                             className="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-500"
                             style={{ width: totalCount > 0 ? `${(markedCount / totalCount) * 100}%` : '0%' }}
@@ -294,14 +294,14 @@ export default function TeacherAttendance() {
             )}
 
             {/* Controls */}
-            <div className="rounded-2xl border border-white/5 overflow-hidden"
-                style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #0a1628 100%)' }}>
+            <div className="rounded-2xl border border-border overflow-hidden"
+                data-card-surface="true">
 
                 {/* Toolbar */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 px-5 py-4 border-b border-white/5">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 px-5 py-4 border-b border-border">
                     <div className="flex items-center gap-2 flex-1">
                         <Users size={16} className="text-amber-400 shrink-0" />
-                        <span className="text-white font-bold text-sm">
+                        <span className="text-foreground font-bold text-sm">
                             {selectedClass?.name || 'My Class'} — Pupil Roster
                         </span>
                     </div>
@@ -309,7 +309,7 @@ export default function TeacherAttendance() {
                     {/* Bulk Actions */}
                     {!submitted && (
                         <div className="flex flex-wrap gap-2 text-xs">
-                            <span className="text-slate-500 self-center">Mark all as:</span>
+                            <span className="text-muted-foreground self-center">Mark all as:</span>
                             {STATUS_OPTIONS.map(opt => (
                                 <button key={opt.value} onClick={() => markAll(opt.value)}
                                     className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-semibold transition-all ${opt.color}`}>
@@ -318,7 +318,7 @@ export default function TeacherAttendance() {
                                 </button>
                             ))}
                             <button onClick={resetAll}
-                                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 font-semibold">
+                                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground bg-muted/50 hover:bg-muted font-semibold">
                                 <RotateCcw size={12} />
                                 Reset
                             </button>
@@ -327,15 +327,15 @@ export default function TeacherAttendance() {
                 </div>
 
                 {/* Search & Filter */}
-                <div className="flex flex-col sm:flex-row gap-3 px-5 py-3 border-b border-white/5 bg-white/2">
+                <div className="flex flex-col sm:flex-row gap-3 px-5 py-3 border-b border-border bg-white/2">
                     <div className="relative flex-1">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                         <input
                             type="text"
                             placeholder="Search pupil by name..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="w-full pl-8 pr-4 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all"
+                            className="w-full pl-8 pr-4 py-2 bg-muted/50 border border-border rounded-xl text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 transition-all"
                         />
                     </div>
                     <FilterDropdown
@@ -353,18 +353,18 @@ export default function TeacherAttendance() {
                 </div>
 
                 {/* Student List */}
-                <div className="divide-y divide-white/5">
+                <div className="divide-y divide-border">
                     {loading ? (
                         Array.from({ length: 8 }).map((_, i) => (
                             <div key={i} className="flex items-center gap-4 px-5 py-4 animate-pulse">
-                                <div className="w-10 h-10 rounded-full bg-white/5 shrink-0" />
+                                <div className="w-10 h-10 rounded-full bg-muted/50 shrink-0" />
                                 <div className="flex-1 space-y-2">
-                                    <div className="h-3 w-32 bg-white/5 rounded" />
-                                    <div className="h-2.5 w-20 bg-white/5 rounded" />
+                                    <div className="h-3 w-32 bg-muted/50 rounded" />
+                                    <div className="h-2.5 w-20 bg-muted/50 rounded" />
                                 </div>
                                 <div className="flex gap-2">
                                     {[1, 2, 3, 4].map(n => (
-                                        <div key={n} className="h-8 w-20 bg-white/5 rounded-lg" />
+                                        <div key={n} className="h-8 w-20 bg-muted/50 rounded-lg" />
                                     ))}
                                 </div>
                             </div>
@@ -372,7 +372,7 @@ export default function TeacherAttendance() {
                     ) : filteredRecords.length === 0 ? (
                         <div className="py-16 text-center">
                             <Users size={40} className="text-slate-700 mx-auto mb-3" />
-                            <p className="text-slate-500 text-sm">
+                            <p className="text-muted-foreground text-sm">
                                 {records.length === 0
                                     ? 'No pupils found in this class. Ask the Administrator to assign pupils.'
                                     : 'No results match your filter.'}
@@ -392,18 +392,18 @@ export default function TeacherAttendance() {
                                         {/* Avatar + Info */}
                                         <div className="flex items-center gap-3 flex-1 min-w-0">
                                             <div className="relative shrink-0">
-                                                <div className="w-10 h-10 rounded-full bg-slate-800 border border-white/10 overflow-hidden flex items-center justify-center text-slate-400 font-bold text-xs">
+                                                <div className="w-10 h-10 rounded-full bg-muted border border-border overflow-hidden flex items-center justify-center text-muted-foreground font-bold text-xs">
                                                     {photoUrl ? (
                                                         <img src={photoUrl} alt={student.full_name} className="w-full h-full object-cover" />
                                                     ) : initials || <UserCircle size={18} />}
                                                 </div>
-                                                <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 border border-white/10 flex items-center justify-center text-[8px] font-bold text-slate-500">
+                                                <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-card border border-border flex items-center justify-center text-[8px] font-bold text-muted-foreground">
                                                     {idx + 1}
                                                 </span>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-white text-sm font-semibold truncate">{student.full_name}</p>
-                                                <p className="text-slate-500 text-xs">
+                                                <p className="text-foreground text-sm font-semibold truncate">{student.full_name}</p>
+                                                <p className="text-muted-foreground text-xs">
                                                     {(student as any).admission_number || student.username}
                                                 </p>
                                             </div>
@@ -431,7 +431,7 @@ export default function TeacherAttendance() {
                                                 onClick={() => setExpandedRemarks(isExpanded ? null : student.id)}
                                                 className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all ${remarks
                                                         ? 'bg-violet-500/15 text-violet-400 border-violet-500/30'
-                                                        : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/20'
+                                                        : 'bg-muted/50 text-muted-foreground border-border hover:border-border'
                                                     } ${submitted ? 'cursor-default' : ''}`}
                                             >
                                                 <Info size={12} />
@@ -450,7 +450,7 @@ export default function TeacherAttendance() {
                                                 disabled={submitted}
                                                 placeholder="Add a remark about this pupil's attendance..."
                                                 rows={2}
-                                                className="w-full px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-slate-600 focus:outline-none focus:border-violet-500/50 resize-none transition-all disabled:opacity-50"
+                                                className="w-full px-4 py-2.5 bg-muted/50 border border-border rounded-xl text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:border-violet-500/50 resize-none transition-all disabled:opacity-50"
                                             />
                                         </div>
                                     )}
@@ -462,8 +462,8 @@ export default function TeacherAttendance() {
 
                 {/* Submit Footer */}
                 {!loading && records.length > 0 && (
-                    <div className="px-5 py-4 border-t border-white/5 flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <div className="px-5 py-4 border-t border-border flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Info size={12} />
                             {submitted
                                 ? 'Attendance locked. Contact Admin to reopen.'
@@ -474,7 +474,7 @@ export default function TeacherAttendance() {
                                 <>
                                     <button
                                         onClick={resetAll}
-                                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/10 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 text-sm font-semibold transition-all"
+                                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-muted-foreground hover:text-foreground bg-muted/50 hover:bg-muted text-sm font-semibold transition-all"
                                     >
                                         <RotateCcw size={14} />
                                         Reset
@@ -482,7 +482,7 @@ export default function TeacherAttendance() {
                                     <button
                                         onClick={submitAttendance}
                                         disabled={saving || markedCount !== totalCount}
-                                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-700 disabled:text-slate-500 text-slate-950 disabled:cursor-not-allowed text-sm font-bold transition-all"
+                                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-700 disabled:text-muted-foreground text-slate-950 disabled:cursor-not-allowed text-sm font-bold transition-all"
                                     >
                                         {saving ? (
                                             <>
@@ -512,7 +512,7 @@ export default function TeacherAttendance() {
             {/* Info box for teachers */}
             <div className="flex items-start gap-3 p-4 rounded-2xl bg-sky-500/5 border border-sky-500/10">
                 <Info size={16} className="text-sky-400 shrink-0 mt-0.5" />
-                <div className="text-xs text-slate-400 space-y-1">
+                <div className="text-xs text-muted-foreground space-y-1">
                     <p><strong className="text-sky-400">Attendance Guidelines:</strong></p>
                     <p>• Mark every pupil before submitting. Once submitted, attendance is locked.</p>
                     <p>• For corrections after submission, contact the Administrator to reopen.</p>

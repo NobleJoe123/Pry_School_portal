@@ -1,29 +1,28 @@
-import os
-from cloudinary_storage.storage import MediaCloudinaryStorage, RESOURCE_TYPES
-
-IMAGE_EXTENSIONS = {
-    '.jpg', '.jpeg', '.jpe', '.jpc', '.jp2', '.j2k',
-    '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff',
-    '.ico', '.svg', '.avif', '.heic', '.heif',
-}
-
-VIDEO_EXTENSIONS = {
-    '.mp4', '.webm', '.flv', '.mov', '.ogv',
-    '.3gp', '.3g2', '.wmv', '.mpeg', '.mkv', '.avi',
-}
+from django.conf import settings
+from storages.backends.s3 import S3Storage
 
 
-class CloudinaryMediaStorage(MediaCloudinaryStorage):
+class S3MediaStorage(S3Storage):
     """
-    Routes image uploads (including extensionless Cloudinary image public_ids)
-    to Cloudinary's `image` resource type, videos to `video`, and non-image
-    documents (e.g. PDFs, Word/Excel/PowerPoint files) to `raw`.
+    S3-compatible media storage supporting Cloudflare R2, AWS S3,
+    Backblaze B2, Supabase Storage, and self-hosted MinIO.
+
+    Handles images, PDFs, Office documents, and videos natively with
+    unique filenames (`file_overwrite = False`) and tenant-safe paths.
     """
 
-    def _get_resource_type(self, name):
-        ext = os.path.splitext(name or '')[1].lower()
-        if not ext or ext in IMAGE_EXTENSIONS:
-            return RESOURCE_TYPES['IMAGE']
-        if ext in VIDEO_EXTENSIONS:
-            return RESOURCE_TYPES['VIDEO']
-        return RESOURCE_TYPES['RAW']
+    file_overwrite = False
+    default_acl = None
+
+    def __init__(self, **options):
+        options.setdefault('bucket_name', getattr(settings, 'S3_BUCKET_NAME', None))
+        options.setdefault('access_key', getattr(settings, 'S3_ACCESS_KEY_ID', None))
+        options.setdefault('secret_key', getattr(settings, 'S3_SECRET_ACCESS_KEY', None))
+        options.setdefault('endpoint_url', getattr(settings, 'S3_ENDPOINT_URL', None) or None)
+        options.setdefault('region_name', getattr(settings, 'S3_REGION_NAME', 'auto'))
+        options.setdefault('custom_domain', getattr(settings, 'S3_CUSTOM_DOMAIN', None) or None)
+        options.setdefault('querystring_auth', getattr(settings, 'S3_QUERYSTRING_AUTH', False))
+        options.setdefault('addressing_style', getattr(settings, 'S3_ADDRESSING_STYLE', 'path'))
+        options.setdefault('location', getattr(settings, 'S3_LOCATION', 'media'))
+        options.setdefault('signature_version', 's3v4')
+        super().__init__(**options)

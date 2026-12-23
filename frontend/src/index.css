@@ -54,6 +54,11 @@
     --ring: 217 91% 60%;
   }
 
+  [data-card-surface="true"] {
+    background-color: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+  }
+
   * {
     box-sizing: border-box;
     border-color: hsl(var(--border));

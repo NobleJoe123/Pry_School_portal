@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, GraduationCap, CreditCard, CalendarCheck,
-    BookOpen, FileText, Users, Menu, X,
+    BookOpen, FileText, Users, Menu, X, History, RotateCcw,
 } from 'lucide-react';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import { useAuth } from '../context/AuthContext';
+import { useSession } from '../context/SessionContext';
 import { ScrollToTopFab } from './ui/LayoutPrimitives';
 
 const SIDEBAR_STORAGE_KEY = 'skulify_sidebar_collapsed';
@@ -86,6 +87,7 @@ export default function DashboardLayout() {
     const lastTriggerRef = useRef<HTMLElement | null>(null);
     const location = useLocation();
     const { user } = useAuth();
+    const { isHistorical, selectedYear, selectedTerm, resetToActive } = useSession();
     const title = PAGE_TITLES[location.pathname] ?? 'Portal';
     const mobileItems = MOBILE_TABS[user?.role || ''] || [];
 
@@ -191,6 +193,25 @@ export default function DashboardLayout() {
             {/* Main Workspace */}
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                 <Navbar onMenuClick={handleMenuClick} title={title} showMenuIcon={collapsed} />
+                {isHistorical && (
+                    <div className="bg-primary/12 border-b border-primary/25 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
+                        <div className="flex items-center gap-2 text-foreground">
+                            <History size={14} className="text-primary shrink-0" />
+                            <span>
+                                <strong className="text-primary">Admin Historical Preview:</strong> Viewing{' '}
+                                <strong>{selectedYear?.name}</strong>
+                                {selectedTerm ? ` · ${selectedTerm.name}` : ''} (other users remain on the live active session).
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={resetToActive}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors"
+                        >
+                            <RotateCcw size={12} /> Return to Active Session
+                        </button>
+                    </div>
+                )}
                 <main className="flex-1 overflow-y-auto p-4 sm:p-6 pb-28 lg:pb-8">
                     <div key={location.pathname} className="animate-route-in">
                         <Outlet />

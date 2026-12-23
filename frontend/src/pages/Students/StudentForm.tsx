@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, FormEvent } from 'react';
+﻿import { useState, useEffect, useRef, FormEvent } from 'react';
 import { Camera, UserCircle } from 'lucide-react';
 import { Field, Input, Select, Textarea, FormSection, SubmitButton } from '../../components/ui/Formfields';
 import { api, endpoints } from '../../utils/api';
@@ -252,8 +252,8 @@ export default function StudentForm({ studentId, defaultClass, onSuccess, onCanc
                     </div>
                 </div>
                 <div className="text-center">
-                    <p className="text-slate-400 text-xs font-semibold">Passport Photo</p>
-                    <p className="text-slate-600 text-[10px] mt-0.5">JPG, PNG, WEBP · Max 3 MB</p>
+                    <p className="text-muted-foreground text-xs font-semibold">Passport Photo</p>
+                    <p className="text-muted-foreground text-[10px] mt-0.5">JPG, PNG, WEBP · Max 3 MB</p>
                 </div>
                 <input
                     ref={fileInputRef}
@@ -376,7 +376,7 @@ export default function StudentForm({ studentId, defaultClass, onSuccess, onCanc
 
             <div className="flex gap-3 pt-2">
                 <button type="button" onClick={onCancel}
-                    className="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-400 border border-white/10 hover:bg-white/5 hover:text-white transition-all">Cancel
+                    className="flex-1 py-3 rounded-xl text-sm font-semibold text-muted-foreground border border-border hover:bg-muted/50 hover:text-foreground transition-all">Cancel
                 </button>
                 <div className="flex-1">
                     <SubmitButton loading={loading}

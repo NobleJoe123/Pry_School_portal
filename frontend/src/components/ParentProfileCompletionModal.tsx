@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+﻿import { useState, useRef, useCallback } from 'react';
 import {
     Upload, X, CheckCircle, AlertCircle, Camera, FileText,
     Phone, MapPin, Heart, ShieldCheck,
@@ -79,7 +79,7 @@ function FileDrop({ label, hint, icon, value, accept, error, onChange, id }: Fil
 
     return (
         <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                 {icon} {label} <span className="text-red-400">*</span>
             </label>
             <div
@@ -88,7 +88,7 @@ function FileDrop({ label, hint, icon, value, accept, error, onChange, id }: Fil
                 onDragOver={onDragOver}
                 onDragLeave={onDragLeave}
                 className={`relative cursor-pointer rounded-xl border-2 border-dashed p-5 flex flex-col items-center justify-center gap-2 transition-all select-none
-                    ${dragging ? 'border-sky-400 bg-sky-500/10' : error ? 'border-red-500/50 bg-red-500/5' : value ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'}`}
+                    ${dragging ? 'border-sky-400 bg-sky-500/10' : error ? 'border-red-500/50 bg-red-500/5' : value ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-border bg-muted/40 hover:border-border hover:bg-muted/40'}`}
                 style={{ minHeight: 110 }}
             >
                 {value ? (
@@ -97,7 +97,7 @@ function FileDrop({ label, hint, icon, value, accept, error, onChange, id }: Fil
                             <CheckCircle size={20} />
                         </div>
                         <p className="text-emerald-400 text-xs font-semibold text-center truncate max-w-full px-2">{value.name}</p>
-                        <p className="text-slate-500 text-[10px]">{(value.size / 1024).toFixed(0)} KB</p>
+                        <p className="text-muted-foreground text-[10px]">{(value.size / 1024).toFixed(0)} KB</p>
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onChange(null); }}
@@ -108,11 +108,11 @@ function FileDrop({ label, hint, icon, value, accept, error, onChange, id }: Fil
                     </>
                 ) : (
                     <>
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${error ? 'bg-red-500/15 text-red-400' : 'bg-white/5 text-slate-500'}`}>
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${error ? 'bg-red-500/15 text-red-400' : 'bg-muted/50 text-muted-foreground'}`}>
                             <Upload size={18} />
                         </div>
-                        <p className="text-slate-400 text-xs font-semibold">Drop file here or click to browse</p>
-                        <p className="text-slate-600 text-[10px]">{hint}</p>
+                        <p className="text-muted-foreground text-xs font-semibold">Drop file here or click to browse</p>
+                        <p className="text-muted-foreground text-[10px]">{hint}</p>
                     </>
                 )}
             </div>
@@ -184,7 +184,7 @@ export default function ParentProfileCompletionModal({ onComplete }: Props) {
         ${errors[field] ? 'border-destructive focus:border-destructive' : 'border-input focus:border-primary focus:ring-2 focus:ring-primary/20'}`;
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/85 backdrop-blur-md">
+        <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-background backdrop-blur-md">
             {done ? (
                 <div className="flex flex-col items-center gap-4 text-center p-8 rounded-3xl bg-card border border-border">
                     <div className="w-20 h-20 rounded-full bg-success/10 border border-success/25 flex items-center justify-center">

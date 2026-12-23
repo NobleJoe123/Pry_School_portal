@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { 
     MessageSquare, Send, Bell, MailOpen, User, 
     ChevronRight, CheckCircle, RefreshCw, X, ArrowLeftRight
@@ -264,8 +264,8 @@ export default function TeacherMessages() {
         <div className="space-y-6 max-w-screen-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">Communications Center</h1>
-                    <p className="text-slate-500 text-sm">Send messages to parents and check school notices</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">Communications Center</h1>
+                    <p className="text-muted-foreground text-sm">Send messages to parents and check school notices</p>
                 </div>
                 {!showCompose && (
                     <button 
@@ -278,7 +278,7 @@ export default function TeacherMessages() {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 p-1 bg-white/5 rounded-2xl border border-white/5 max-w-md">
+            <div className="flex gap-2 p-1 bg-muted/50 rounded-2xl border border-border max-w-md">
                 {[
                     { key: 'announcements', label: 'Announcements', icon: <Bell size={14} /> },
                     { key: 'parent_messages', label: 'Parent Chats', icon: <MessageSquare size={14} /> },
@@ -294,7 +294,7 @@ export default function TeacherMessages() {
                         className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                             activeTab === tab.key
                                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25'
-                                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                         }`}
                     >
                         {tab.icon}
@@ -304,10 +304,10 @@ export default function TeacherMessages() {
             </div>
 
             {showCompose && (
-                <form onSubmit={handleSendMessage} className="bg-white/5 border border-white/5 rounded-3xl p-6 max-w-xl space-y-4">
-                    <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                        <h3 className="text-white font-bold text-sm">Compose Message</h3>
-                        <button type="button" onClick={() => setShowCompose(false)} className="text-slate-400 hover:text-white">
+                <form onSubmit={handleSendMessage} className="bg-muted/50 border border-border rounded-3xl p-6 max-w-xl space-y-4">
+                    <div className="flex items-center justify-between border-b border-border pb-3">
+                        <h3 className="text-foreground font-bold text-sm">Compose Message</h3>
+                        <button type="button" onClick={() => setShowCompose(false)} className="text-muted-foreground hover:text-foreground">
                             <X size={18} />
                         </button>
                     </div>
@@ -324,20 +324,20 @@ export default function TeacherMessages() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">Subject</label>
+                        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Subject</label>
                         <input 
                             type="text" required value={composeSubject} onChange={e => setComposeSubject(e.target.value)}
                             placeholder="e.g. Pupil Academic Improvement, Conduct Notice..."
-                            className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50"
+                            className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">Message Body</label>
+                        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Message Body</label>
                         <textarea 
                             required rows={5} value={composeBody} onChange={e => setComposeBody(e.target.value)}
                             placeholder="Write message contents here..."
-                            className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 resize-none"
+                            className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 resize-none"
                         />
                     </div>
 
@@ -354,24 +354,24 @@ export default function TeacherMessages() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Announcement list */}
                     {activeTab === 'announcements' && (
-                        <div className="lg:col-span-3 rounded-3xl border border-white/5 overflow-hidden bg-white/5 divide-y divide-white/5">
+                        <div className="lg:col-span-3 rounded-3xl border border-border overflow-hidden bg-muted/50 divide-y divide-border">
                             {announcements.map(item => (
                                 <div key={item.id} className={`p-5 flex gap-4 ${item.is_read ? 'opacity-65' : 'bg-amber-500/[0.02]'}`}>
-                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.is_read ? 'bg-white/5 text-slate-500' : 'bg-amber-500/10 text-amber-400'}`}>
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.is_read ? 'bg-muted/50 text-muted-foreground' : 'bg-amber-500/10 text-amber-400'}`}>
                                         {item.is_read ? <MailOpen size={18} /> : <Bell size={18} />}
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                                            <h3 className="text-white text-sm font-bold">{item.title}</h3>
+                                            <h3 className="text-foreground text-sm font-bold">{item.title}</h3>
                                             <span className="text-[9px] font-bold uppercase text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">{item.category}</span>
                                         </div>
-                                        <p className="text-slate-400 text-xs leading-relaxed max-w-3xl mt-1">{item.message}</p>
-                                        <p className="text-slate-600 text-[10px] mt-2">
-                                            From: <span className="font-bold text-slate-500">{item.sender}</span> • {item.created_at}
+                                        <p className="text-muted-foreground text-xs leading-relaxed max-w-3xl mt-1">{item.message}</p>
+                                        <p className="text-muted-foreground text-[10px] mt-2">
+                                            From: <span className="font-bold text-muted-foreground">{item.sender}</span> • {item.created_at}
                                         </p>
                                     </div>
                                     {!item.is_read && (
-                                        <button onClick={() => markNoticeRead(item.id)} className="self-start px-3 py-1.5 rounded-xl text-[10px] font-bold bg-white/5 text-slate-300 hover:text-white hover:bg-white/10">
+                                        <button onClick={() => markNoticeRead(item.id)} className="self-start px-3 py-1.5 rounded-xl text-[10px] font-bold bg-muted/50 text-foreground/85 hover:text-foreground hover:bg-muted">
                                             Mark as read
                                         </button>
                                     )}
@@ -379,7 +379,7 @@ export default function TeacherMessages() {
                             ))}
 
                             {announcements.length === 0 && (
-                                <div className="p-16 text-center text-slate-500">
+                                <div className="p-16 text-center text-muted-foreground">
                                     <Bell size={32} className="mx-auto mb-3 opacity-30" />
                                     <p className="text-sm">No announcements received.</p>
                                 </div>
@@ -391,49 +391,49 @@ export default function TeacherMessages() {
                     {activeTab === 'parent_messages' && (
                         <>
                             {/* Conversations list */}
-                            <div className="lg:col-span-1 rounded-3xl border border-white/5 overflow-hidden bg-white/5 divide-y divide-white/5 h-fit">
-                                <div className="p-4 border-b border-white/5">
-                                    <p className="text-white font-bold text-xs">Conversations</p>
+                            <div className="lg:col-span-1 rounded-3xl border border-border overflow-hidden bg-muted/50 divide-y divide-border h-fit">
+                                <div className="p-4 border-b border-border">
+                                    <p className="text-foreground font-bold text-xs">Conversations</p>
                                 </div>
                                 {parentMessages.map(chat => (
                                     <button
                                         key={chat.id}
                                         onClick={() => handleSelectChat(chat)}
                                         className={`w-full p-4 text-left transition-all hover:bg-white/3 flex items-start gap-3 ${
-                                            activeChat?.id === chat.id ? 'bg-white/5 border-l-2 border-amber-500' : ''
+                                            activeChat?.id === chat.id ? 'bg-muted/50 border-l-2 border-amber-500' : ''
                                         }`}
                                     >
-                                        <div className="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 text-xs font-bold shrink-0">
+                                        <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-xs font-bold shrink-0">
                                             {chat.parentName[0]}
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex justify-between items-baseline mb-0.5">
-                                                <p className="text-white text-xs font-bold truncate">{chat.parentName}</p>
+                                                <p className="text-foreground text-xs font-bold truncate">{chat.parentName}</p>
                                                 {chat.unread && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
                                             </div>
                                             <p className="text-[10px] text-amber-500/70 font-semibold mb-1">Pupil: {chat.pupilName}</p>
-                                            <p className="text-slate-400 text-[11px] truncate leading-tight">{chat.lastMessage}</p>
+                                            <p className="text-muted-foreground text-[11px] truncate leading-tight">{chat.lastMessage}</p>
                                         </div>
                                     </button>
                                 ))}
 
                                 {parentMessages.length === 0 && (
-                                    <div className="p-8 text-center text-slate-600 text-xs">No active chats.</div>
+                                    <div className="p-8 text-center text-muted-foreground text-xs">No active chats.</div>
                                 )}
                             </div>
 
                             {/* Conversation thread details */}
-                            <div className="lg:col-span-2 rounded-3xl border border-white/5 overflow-hidden bg-white/5 flex flex-col justify-between min-h-[400px]">
+                            <div className="lg:col-span-2 rounded-3xl border border-border overflow-hidden bg-muted/50 flex flex-col justify-between min-h-[400px]">
                                 {activeChat ? (
                                     <>
                                         {/* Chat header */}
-                                        <div className="p-4 border-b border-white/5 bg-white/[0.01] flex items-center gap-3">
-                                            <div className="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 text-xs font-bold">
+                                        <div className="p-4 border-b border-border bg-muted/40 flex items-center gap-3">
+                                            <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-xs font-bold">
                                                 {activeChat.parentName[0]}
                                             </div>
                                             <div>
-                                                <h4 className="text-white text-xs font-bold">{activeChat.parentName}</h4>
-                                                <p className="text-[10px] text-slate-500">Subject: {activeChat.subject}</p>
+                                                <h4 className="text-foreground text-xs font-bold">{activeChat.parentName}</h4>
+                                                <p className="text-[10px] text-muted-foreground">Subject: {activeChat.subject}</p>
                                             </div>
                                         </div>
 
@@ -446,10 +446,10 @@ export default function TeacherMessages() {
                                                         <div className={`max-w-[75%] rounded-2xl p-3.5 ${
                                                             isTeacher 
                                                                 ? 'bg-amber-500 text-slate-950 rounded-tr-none' 
-                                                                : 'bg-white/5 border border-white/5 text-white rounded-tl-none'
+                                                                : 'bg-muted/50 border border-border text-white rounded-tl-none'
                                                         }`}>
                                                             <p className="text-xs leading-relaxed">{msg.message}</p>
-                                                            <p className={`text-[8px] text-right mt-1.5 ${isTeacher ? 'text-slate-800' : 'text-slate-500'}`}>
+                                                            <p className={`text-[8px] text-right mt-1.5 ${isTeacher ? 'text-slate-800' : 'text-muted-foreground'}`}>
                                                                 {msg.timestamp}
                                                             </p>
                                                         </div>
@@ -459,11 +459,11 @@ export default function TeacherMessages() {
                                         </div>
 
                                         {/* Reply input */}
-                                        <form onSubmit={handleReply} className="p-4 border-t border-white/5 flex gap-2">
+                                        <form onSubmit={handleReply} className="p-4 border-t border-border flex gap-2">
                                             <input 
                                                 type="text" value={replyBody} onChange={e => setReplyBody(e.target.value)}
                                                 placeholder="Write a reply..."
-                                                className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
+                                                className="flex-1 bg-background border border-border rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
                                             />
                                             <button 
                                                 type="submit" disabled={!replyBody.trim()}
@@ -474,7 +474,7 @@ export default function TeacherMessages() {
                                         </form>
                                     </>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center flex-1 text-slate-500 p-8">
+                                    <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground p-8">
                                         <MessageSquare size={36} className="opacity-20 mb-2" />
                                         <p className="text-xs">Select a parent chat to view history and reply.</p>
                                     </div>
@@ -485,25 +485,25 @@ export default function TeacherMessages() {
 
                     {/* Sent messages history list */}
                     {activeTab === 'sent_messages' && (
-                        <div className="lg:col-span-3 rounded-3xl border border-white/5 overflow-hidden bg-white/5 divide-y divide-white/5">
+                        <div className="lg:col-span-3 rounded-3xl border border-border overflow-hidden bg-muted/50 divide-y divide-border">
                             {sentMessages.map(item => (
                                 <div key={item.id} className="p-5 flex gap-4">
-                                    <div className="w-10 h-10 rounded-xl bg-white/5 text-slate-400 flex items-center justify-center shrink-0">
+                                    <div className="w-10 h-10 rounded-xl bg-muted/50 text-muted-foreground flex items-center justify-center shrink-0">
                                         <User size={18} />
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 justify-between">
-                                            <h4 className="text-white text-xs font-bold">To: {item.recipientName} ({item.recipientRole})</h4>
-                                            <span className="text-[10px] text-slate-600 font-mono">{item.created_at}</span>
+                                            <h4 className="text-foreground text-xs font-bold">To: {item.recipientName} ({item.recipientRole})</h4>
+                                            <span className="text-[10px] text-muted-foreground font-mono">{item.created_at}</span>
                                         </div>
-                                        <p className="text-white font-bold text-xs mt-1">Subject: {item.subject}</p>
-                                        <p className="text-slate-400 text-xs mt-1 leading-relaxed">{item.message}</p>
+                                        <p className="text-foreground font-bold text-xs mt-1">Subject: {item.subject}</p>
+                                        <p className="text-muted-foreground text-xs mt-1 leading-relaxed">{item.message}</p>
                                     </div>
                                 </div>
                             ))}
 
                             {sentMessages.length === 0 && (
-                                <div className="p-16 text-center text-slate-500">
+                                <div className="p-16 text-center text-muted-foreground">
                                     <MessageSquare size={32} className="mx-auto mb-3 opacity-30" />
                                     <p className="text-sm">No sent messages recorded.</p>
                                 </div>

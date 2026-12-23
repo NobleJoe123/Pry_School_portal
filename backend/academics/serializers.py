@@ -1,6 +1,23 @@
 from rest_framework import serializers
-from .models import AcademicYear, Term, ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore, ReportCard, SchoolEvent, LessonMaterial, BehaviorNote
+from django.utils import timezone
+from .models import (
+    AcademicYear, Term, ClassLevel, SchoolClass, Subject,
+    AssessmentType, Assessment, StudentScore, ReportCard,
+    SchoolEvent, LessonMaterial, BehaviorNote, ExamHall, ClassHistoryAccess,
+)
 from accounts.serializers import UserSerializer
+
+
+def _compute_timeline_status(start_date, end_date):
+    today = timezone.localdate()
+    if not start_date:
+        return 'upcoming'
+    effective_end = end_date or start_date
+    if today < start_date:
+        return 'upcoming'
+    if today > effective_end:
+        return 'completed'
+    return 'ongoing'
 
 
 class BehaviorNoteSerializer(serializers.ModelSerializer):
@@ -13,16 +30,45 @@ class BehaviorNoteSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'teacher', 'created_at')
 
 class AcademicYearSerializer(serializers.ModelSerializer):
+    timeline_status = serializers.SerializerMethodField()
+
     class Meta:
         model = AcademicYear
         fields = '__all__'
 
+    def get_timeline_status(self, obj):
+        return _compute_timeline_status(obj.start_date, obj.end_date)
+
+    def validate(self, attrs):
+        start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
+        end = attrs.get('end_date', getattr(self.instance, 'end_date', None))
+        if start and end and end <= start:
+            raise serializers.ValidationError({'end_date': 'End date must be after start date.'})
+        return attrs
+
 class TermSerializer(serializers.ModelSerializer):
     academic_year_name = serializers.ReadOnlyField(source='academic_year.name')
-    
+    timeline_status = serializers.SerializerMethodField()
+
     class Meta:
         model = Term
         fields = '__all__'
+
+    def get_timeline_status(self, obj):
+        return _compute_timeline_status(obj.start_date, obj.end_date)
+
+    def validate(self, attrs):
+        start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
+        end = attrs.get('end_date', getattr(self.instance, 'end_date', None))
+        year = attrs.get('academic_year', getattr(self.instance, 'academic_year', None))
+        if start and end and end <= start:
+            raise serializers.ValidationError({'end_date': 'Term end date must be after start date.'})
+        if year and start and end:
+            if start < year.start_date or end > year.end_date:
+                raise serializers.ValidationError(
+                    {'start_date': f'Term dates must fall within {year.name} ({year.start_date} to {year.end_date}).'}
+                )
+        return attrs
 
 class ClassLevelSerializer(serializers.ModelSerializer):
     class Meta:
@@ -30,13 +76,18 @@ class ClassLevelSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class SchoolClassSerializer(serializers.ModelSerializer):
-    level_name = serializers.ReadOnlyField(source='level.name')
+    level_name = serializers.SerializerMethodField()
     teacher_name = serializers.ReadOnlyField(source='teacher.full_name')
     teacher_title = serializers.SerializerMethodField()
-    
+    academic_year_name = serializers.ReadOnlyField(source='academic_year.name')
+
     class Meta:
         model = SchoolClass
         fields = '__all__'
+        extra_kwargs = {'level': {'required': False, 'allow_null': True}}
+
+    def get_level_name(self, obj):
+        return obj.level.name if obj.level else ''
 
     def get_teacher_title(self, obj):
         if obj.teacher and hasattr(obj.teacher, 'teacher_profile'):
@@ -44,11 +95,50 @@ class SchoolClassSerializer(serializers.ModelSerializer):
         return 'Mr'
 
 class SubjectSerializer(serializers.ModelSerializer):
-    level_name = serializers.ReadOnlyField(source='level.name')
-    
+    level_name = serializers.SerializerMethodField()
+    class_name = serializers.SerializerMethodField()
+
     class Meta:
         model = Subject
         fields = '__all__'
+        extra_kwargs = {
+            'level': {'required': False, 'allow_null': True},
+            'school_class': {'required': False, 'allow_null': True},
+        }
+
+    def get_level_name(self, obj):
+        return obj.level.name if obj.level else ''
+
+    def get_class_name(self, obj):
+        return obj.school_class.name if obj.school_class else ''
+
+
+class ExamHallSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExamHall
+        fields = '__all__'
+        read_only_fields = ('id', 'created_at')
+
+
+class ClassHistoryAccessSerializer(serializers.ModelSerializer):
+    academic_year_name = serializers.ReadOnlyField(source='academic_year.name')
+    term_name = serializers.SerializerMethodField()
+    class_name = serializers.SerializerMethodField()
+    enabled_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClassHistoryAccess
+        fields = '__all__'
+        read_only_fields = ('id', 'enabled_by', 'created_at')
+
+    def get_term_name(self, obj):
+        return obj.term.name if obj.term else 'All Terms'
+
+    def get_class_name(self, obj):
+        return obj.school_class.name if obj.school_class else 'All Classes (Admin Only)'
+
+    def get_enabled_by_name(self, obj):
+        return obj.enabled_by.full_name if obj.enabled_by else ''
 
 class AssessmentTypeSerializer(serializers.ModelSerializer):
     class Meta:
@@ -155,10 +245,21 @@ class ReportCardSerializer(serializers.ModelSerializer):
 class SchoolEventSerializer(serializers.ModelSerializer):
     term_name = serializers.ReadOnlyField(source='term.name')
     academic_year_name = serializers.ReadOnlyField(source='term.academic_year.name')
+    timeline_status = serializers.SerializerMethodField()
 
     class Meta:
         model = SchoolEvent
         fields = '__all__'
+
+    def get_timeline_status(self, obj):
+        return _compute_timeline_status(obj.start_date, obj.end_date)
+
+    def validate(self, attrs):
+        start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
+        end = attrs.get('end_date', getattr(self.instance, 'end_date', None))
+        if start and end and end < start:
+            raise serializers.ValidationError({'end_date': 'Event end date cannot be earlier than start date.'})
+        return attrs
 
 
 class LessonMaterialSerializer(serializers.ModelSerializer):

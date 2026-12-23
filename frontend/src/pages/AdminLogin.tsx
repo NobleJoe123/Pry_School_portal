@@ -1,15 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, ShieldCheck, ArrowLeft, Sun, Moon } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useTenant } from '../context/TenantContext';
 import SkulifyLogo from '../components/ui/SkulifyLogo';
 import SkulifyLoader from '../components/ui/SkulifyLoader';
+import ThemeToggle from '../components/ui/ThemeToggle';
 
 export default function AdminLogin() {
   const { login } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const { tenant } = useTenant();
   const navigate = useNavigate();
 
@@ -25,7 +24,7 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const result = await login({ identifier, password });
+      const result = await login({ identifier, password, portal: 'admin' });
       if (result.user.role !== 'admin') {
         throw new Error('Access denied. This portal is for school administrators only.');
       }
@@ -42,14 +41,9 @@ export default function AdminLogin() {
       <div className="ambient-orb animate-orb-drift pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-primary/15 blur-3xl" />
       <div className="ambient-orb animate-glow-pulse pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-success/15 blur-3xl" />
 
-      <button
-        type="button"
-        onClick={toggleTheme}
-        aria-label="Toggle theme"
-        className="absolute top-4 right-4 p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground z-20"
-      >
-        {isDark ? <Sun size={16} /> : <Moon size={16} />}
-      </button>
+      <div className="absolute top-4 end-4 z-20">
+        <ThemeToggle />
+      </div>
 
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-7">

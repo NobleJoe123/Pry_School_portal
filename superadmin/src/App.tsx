@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, NavLink, Navigate, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Building2, Palette, ShieldCheck,
+  LayoutDashboard, Building2, Palette, ShieldCheck, Activity,
   LogOut, Sun, Moon, Monitor, Check, Menu, X, ChevronLeft,
 } from 'lucide-react';
 import { platformApi, setAccessToken, type PlatformUser } from './api';
-import { SkulifyLoader, SkulifyMark } from './components/SkulifyBrand';
+import { SkulifyLoader, SkulifyMark, SkulifyWordmark } from './components/SkulifyBrand';
 import LoginPage from './pages/LoginPage';
 import OverviewPage from './pages/OverviewPage';
 import SchoolsPage from './pages/SchoolsPage';
 import BrandingCustomizerPage from './pages/BrandingCustomizerPage';
 import RbacManagerPage from './pages/RbacManagerPage';
+import AuditLogsPage from './pages/AuditLogsPage';
 
 type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -35,6 +36,7 @@ function AnimatedRoutes() {
         <Route path="/schools" element={<SchoolsPage />} />
         <Route path="/branding" element={<BrandingCustomizerPage />} />
         <Route path="/rbac" element={<RbacManagerPage />} />
+        <Route path="/audit-logs" element={<AuditLogsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
@@ -46,6 +48,7 @@ const NAV_ITEMS = [
   { to: '/schools', label: 'Schools & Onboarding', icon: Building2 },
   { to: '/branding', label: 'UI/UX Customizer', icon: Palette },
   { to: '/rbac', label: 'RBAC & Roles', icon: ShieldCheck },
+  { to: '/audit-logs', label: 'Activity Audit Logs', icon: Activity },
 ];
 
 export default function App() {
@@ -184,12 +187,8 @@ export default function App() {
           <div className="h-16 px-4 border-b border-border flex items-center justify-between gap-2">
             {!collapsed ? (
               <>
-                <div className="flex items-center gap-3 min-w-0">
-                  <SkulifyMark size={30} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-foreground tracking-tight truncate">Skulify</p>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-primary truncate">Super Admin</p>
-                  </div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <SkulifyWordmark height={26} />
                 </div>
                 <button
                   type="button"

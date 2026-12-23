@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+﻿import { useState, useEffect, useRef, useCallback } from 'react';
 import { 
     Calendar as CalendarIcon, Clock, Plus, X, 
     Check, AlertCircle, RefreshCw, BookOpen, 
@@ -532,10 +532,10 @@ export default function CalendarPage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-white text-2xl font-black font-serif flex items-center gap-2">
-                        <CalendarIcon className="text-sky-400" size={24} /> Academic Calendar
+                    <h1 className="text-foreground text-2xl font-black font-serif flex items-center gap-2">
+                        <CalendarIcon className="text-primary" size={24} /> Academic Calendar
                     </h1>
-                    <p className="text-slate-500 text-sm mt-0.5">Primary School Scheduling Operations & Event Hub</p>
+                    <p className="text-muted-foreground text-sm mt-0.5">Primary School Scheduling Operations & Event Hub</p>
                     {isHistorical && (
                         <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold">
                             <History size={13} />
@@ -547,7 +547,7 @@ export default function CalendarPage() {
                     <SessionSelector />
                     <div className="flex items-center gap-2">
                         <button onClick={() => loadEvents(true)} disabled={refreshing}
-                            className="p-2.5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-all disabled:opacity-50"
+                            className="p-2.5 text-muted-foreground hover:text-foreground bg-muted/50 hover:bg-muted border border-border rounded-xl transition-all disabled:opacity-50"
                             title="Refresh Events">
                             <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
                         </button>
@@ -562,13 +562,13 @@ export default function CalendarPage() {
             </div>
 
             {/* Quick Filters */}
-            <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-wrap items-center justify-between gap-4"
-                style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+            <div className="p-4 bg-muted/50 border border-border rounded-2xl flex flex-wrap items-center justify-between gap-4"
+                >
                 <div className="flex flex-wrap items-center gap-3">
                     {/* Session Selector */}
                     {!isParent && (
                         <div className="flex items-center gap-2">
-                            <span className="text-[10px] uppercase font-bold text-slate-500">Session</span>
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground">Session</span>
                             <FilterDropdown
                                 value={selectedYearName}
                                 options={(globalYears.length > 0 ? globalYears : academicYears).map(y => ({ id: y.name, label: y.name + (y.is_current ? ' (Active)' : '') }))}
@@ -590,7 +590,7 @@ export default function CalendarPage() {
 
                     {/* Term Selector */}
                     <div className="flex items-center gap-2">
-                        <span className="text-[10px] uppercase font-bold text-slate-500">Term</span>
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground">Term</span>
                         <FilterDropdown
                             value={selectedTermId}
                             options={(termsForSelectedYear.length > 0 ? termsForSelectedYear : terms.filter(t => isParent || t.academic_year_name === selectedYearName)).map(t => ({
@@ -610,7 +610,7 @@ export default function CalendarPage() {
                     {/* Category Selector */}
                     {!isParent && (
                         <div className="flex items-center gap-2">
-                            <span className="text-[10px] uppercase font-bold text-slate-500">Category</span>
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground">Category</span>
                             <FilterDropdown
                                 value={selectedCategory}
                                 options={[
@@ -630,12 +630,12 @@ export default function CalendarPage() {
                 </div>
 
                 {selectedTerm && !editingTermDates && (
-                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
-                        <span>Resumption: <strong className="text-slate-300 font-semibold">{new Date(selectedTerm.start_date).toLocaleDateString()}</strong></span>
-                        <span>Vacation: <strong className="text-slate-300 font-semibold">{new Date(selectedTerm.end_date).toLocaleDateString()}</strong></span>
+                    <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
+                        <span>Resumption: <strong className="text-foreground/85 font-semibold">{new Date(selectedTerm.start_date).toLocaleDateString()}</strong></span>
+                        <span>Vacation: <strong className="text-foreground/85 font-semibold">{new Date(selectedTerm.end_date).toLocaleDateString()}</strong></span>
                         {isAdmin && (
                             <>
-                                <button onClick={openTermDateEdit} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-sky-400 hover:text-sky-300">
+                                <button onClick={openTermDateEdit} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted/50 border border-border text-primary hover:text-primary">
                                     <Edit3 size={11} /> Edit Dates
                                 </button>
                                 <button onClick={handleTriggerVacation} disabled={transitioningVacation} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:bg-purple-500/30 transition-all font-semibold disabled:opacity-50">
@@ -647,18 +647,18 @@ export default function CalendarPage() {
                 )}
                 {selectedTerm && editingTermDates && (
                     <form onSubmit={saveTermDates} className="flex flex-wrap items-end gap-2">
-                        <label className="text-[10px] uppercase font-bold text-slate-500">
+                        <label className="text-[10px] uppercase font-bold text-muted-foreground">
                             Resumption
-                            <input type="date" required value={termDateForm.start_date} onChange={event => setTermDateForm({ ...termDateForm, start_date: event.target.value })} className="block mt-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                            <input type="date" required value={termDateForm.start_date} onChange={event => setTermDateForm({ ...termDateForm, start_date: event.target.value })} className="block mt-1 bg-background border border-border rounded-xl px-3 py-2 text-xs text-white" />
                         </label>
-                        <label className="text-[10px] uppercase font-bold text-slate-500">
+                        <label className="text-[10px] uppercase font-bold text-muted-foreground">
                             Vacation
-                            <input type="date" required value={termDateForm.end_date} onChange={event => setTermDateForm({ ...termDateForm, end_date: event.target.value })} className="block mt-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                            <input type="date" required value={termDateForm.end_date} onChange={event => setTermDateForm({ ...termDateForm, end_date: event.target.value })} className="block mt-1 bg-background border border-border rounded-xl px-3 py-2 text-xs text-white" />
                         </label>
                         <button disabled={savingTermDates} className="px-3 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black disabled:opacity-50">
                             {savingTermDates ? 'Saving...' : 'Save Dates'}
                         </button>
-                        <button type="button" onClick={() => setEditingTermDates(false)} className="px-3 py-2 rounded-xl bg-white/5 text-slate-300 text-xs font-bold border border-white/10">
+                        <button type="button" onClick={() => setEditingTermDates(false)} className="px-3 py-2 rounded-xl bg-muted/50 text-foreground/85 text-xs font-bold border border-border">
                             Cancel
                         </button>
                     </form>
@@ -672,30 +672,30 @@ export default function CalendarPage() {
                 <div className="lg:col-span-3 space-y-4">
                     
                     {/* View Controls & Header Navigation */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white/[0.02] border border-white/5 rounded-2xl">
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-muted/35 border border-border rounded-2xl">
                         {/* Month navigation */}
                         <div className="flex items-center gap-3">
-                            <h2 className="text-white text-base font-bold min-w-[120px] sm:min-w-[150px]">
+                            <h2 className="text-foreground text-base font-bold min-w-[120px] sm:min-w-[150px]">
                                 {currentView === 'week' ? `Week of ${weekDays[0].getDate()} ${MONTHS[weekDays[0].getMonth()]}` : `${MONTHS[currentMonth]} ${currentYear}`}
                             </h2>
                             <div className="flex items-center gap-1.5">
                                 <button onClick={currentView === 'week' ? prevWeek : prevMonth}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 transition-all">
+                                    className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border transition-all">
                                     <ChevronLeft size={16} />
                                 </button>
                                 <button onClick={setToday}
-                                    className="px-2.5 py-1 text-slate-300 hover:text-white hover:bg-white/5 border border-white/10 rounded-lg text-xs font-bold transition-all">
+                                    className="px-2.5 py-1 text-foreground/85 hover:text-foreground hover:bg-muted/50 border border-border rounded-lg text-xs font-bold transition-all">
                                     Today
                                 </button>
                                 <button onClick={currentView === 'week' ? nextWeek : nextMonth}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 transition-all">
+                                    className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border transition-all">
                                     <ChevronRight size={16} />
                                 </button>
                             </div>
                         </div>
 
                         {/* View selector tabs */}
-                        <div className="flex bg-slate-950 p-1 rounded-xl border border-white/5 text-xs font-semibold">
+                        <div className="flex bg-background p-1 rounded-xl border border-border text-xs font-semibold">
                             {[
                                 { view: 'month', label: 'Month' },
                                 { view: 'week', label: 'Week' },
@@ -704,7 +704,7 @@ export default function CalendarPage() {
                                 <button
                                     key={tab.view}
                                     onClick={() => setCurrentView(tab.view as any)}
-                                    className={`px-3.5 py-1.5 rounded-lg transition-all ${currentView === tab.view ? 'bg-sky-500 text-slate-950 font-black' : 'text-slate-400 hover:text-white'}`}
+                                    className={`px-3.5 py-1.5 rounded-lg transition-all ${currentView === tab.view ? 'bg-sky-500 text-slate-950 font-black' : 'text-muted-foreground hover:text-foreground'}`}
                                 >
                                     {tab.label}
                                 </button>
@@ -714,12 +714,12 @@ export default function CalendarPage() {
 
                     {/* Main View Area */}
                     {loading ? (
-                        <div className="flex items-center justify-center py-36 bg-[#0b1523] border border-white/5 rounded-3xl">
+                        <div className="flex items-center justify-center py-36 bg-card border border-border rounded-3xl">
                             <div className="premium-spinner" />
                         </div>
                     ) : (
-                        <div className="rounded-3xl border border-white/5 overflow-hidden shadow-2xl"
-                            style={{ background: 'linear-gradient(180deg, #0b1523 0%, #070e1a 100%)' }}>
+                        <div className="rounded-3xl border border-border overflow-hidden shadow-2xl"
+                            data-card-surface="true">
                             
                             {/* MONTH VIEW */}
                             {currentView === 'month' && (
@@ -727,7 +727,7 @@ export default function CalendarPage() {
                                     {/* Weekdays Headers */}
                                     <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-3 text-center">
                                         {WEEKDAYS.map(w => (
-                                            <div key={w} className="text-slate-500 text-xs font-bold uppercase tracking-wider py-1.5">
+                                            <div key={w} className="text-muted-foreground text-xs font-bold uppercase tracking-wider py-1.5">
                                                 {w}
                                             </div>
                                         ))}
@@ -749,13 +749,13 @@ export default function CalendarPage() {
                                                         if (isAdmin) openAddModal(cell.dateStr);
                                                     }}
                                                     className={`min-h-[70px] sm:min-h-[100px] p-2 rounded-2xl border transition-all duration-150 flex flex-col justify-between group relative select-none cursor-pointer
-                                                        ${cell.isCurrentMonth ? 'bg-white/[0.01]' : 'opacity-25'}
-                                                        ${isToday ? 'border-sky-500 bg-sky-500/5 shadow-md shadow-sky-500/5' : 'border-white/5 hover:border-white/10 hover:bg-white/[0.03]'}
+                                                        ${cell.isCurrentMonth ? 'bg-muted/40' : 'opacity-25'}
+                                                        ${isToday ? 'border-sky-500 bg-sky-500/5 shadow-md shadow-sky-500/5' : 'border-border hover:border-border hover:bg-muted/40'}
                                                     `}
                                                 >
                                                     <div className="flex items-center justify-between">
                                                         <span className={`text-xs font-bold flex items-center justify-center w-6 h-6 rounded-lg transition-all
-                                                            ${isToday ? 'bg-sky-500 text-slate-950 font-black' : 'text-slate-400 group-hover:text-white'}
+                                                            ${isToday ? 'bg-sky-500 text-slate-950 font-black' : 'text-muted-foreground group-hover:text-foreground'}
                                                         `}>
                                                             {cell.day}
                                                         </span>
@@ -766,7 +766,7 @@ export default function CalendarPage() {
                                                                     e.stopPropagation();
                                                                     openAddModal(cell.dateStr);
                                                                 }}
-                                                                className="opacity-0 group-hover:opacity-100 p-1 bg-white/10 hover:bg-sky-500 hover:text-slate-950 rounded-md text-slate-400 transition-all"
+                                                                className="opacity-0 group-hover:opacity-100 p-1 bg-muted hover:bg-sky-500 hover:text-slate-950 rounded-md text-muted-foreground transition-all"
                                                                 title="Add Event"
                                                             >
                                                                 <Plus size={10} />
@@ -797,7 +797,7 @@ export default function CalendarPage() {
                                                                 );
                                                             })}
                                                             {dayEvents.length > 3 && (
-                                                                <div className="text-[8px] font-black text-slate-500 pl-1">
+                                                                <div className="text-[8px] font-black text-muted-foreground pl-1">
                                                                     + {dayEvents.length - 3} more
                                                                 </div>
                                                             )}
@@ -838,11 +838,11 @@ export default function CalendarPage() {
                                             
                                             return (
                                                 <div key={idx} className={`rounded-2xl border p-3 flex flex-col gap-3 min-h-[280px]
-                                                    ${isToday ? 'border-sky-500 bg-sky-500/5 shadow-md shadow-sky-500/5' : 'border-white/5 bg-white/[0.01] hover:border-white/10'}
+                                                    ${isToday ? 'border-sky-500 bg-sky-500/5 shadow-md shadow-sky-500/5' : 'border-border bg-muted/40 hover:border-border'}
                                                 `}>
                                                     {/* Day Header */}
-                                                    <div className="text-center pb-2 border-b border-white/5">
-                                                        <p className="text-[10px] uppercase font-bold text-slate-500">{WEEKDAYS[date.getDay()]}</p>
+                                                    <div className="text-center pb-2 border-b border-border">
+                                                        <p className="text-[10px] uppercase font-bold text-muted-foreground">{WEEKDAYS[date.getDay()]}</p>
                                                         <p className={`text-lg font-black mt-1 inline-flex items-center justify-center w-8 h-8 rounded-xl ${isToday ? 'bg-sky-500 text-slate-950' : 'text-white'}`}>
                                                             {date.getDate()}
                                                         </p>
@@ -860,11 +860,11 @@ export default function CalendarPage() {
                                                                 >
                                                                     <div className="flex items-center gap-1.5">
                                                                         {event.is_important && <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />}
-                                                                        <h4 className="text-white text-[11px] font-bold leading-tight line-clamp-1">{event.title}</h4>
+                                                                        <h4 className="text-foreground text-[11px] font-bold leading-tight line-clamp-1">{event.title}</h4>
                                                                     </div>
-                                                                    <p className="text-slate-400 text-[9px] line-clamp-2 leading-relaxed">{event.description || 'No description'}</p>
+                                                                    <p className="text-muted-foreground text-[9px] line-clamp-2 leading-relaxed">{event.description || 'No description'}</p>
                                                                     {event.start_time && (
-                                                                        <div className="flex items-center gap-1 text-[8px] text-slate-500 mt-1">
+                                                                        <div className="flex items-center gap-1 text-[8px] text-muted-foreground mt-1">
                                                                             <Clock size={9} />
                                                                             <span>{formatTime(event.start_time)}</span>
                                                                         </div>
@@ -875,8 +875,8 @@ export default function CalendarPage() {
 
                                                         {dayEvents.length === 0 && (
                                                             <div className="h-full flex flex-col items-center justify-center py-10 opacity-30">
-                                                                <CalendarIcon size={20} className="text-slate-600" />
-                                                                <span className="text-[9px] font-semibold text-slate-500 mt-1">Free Day</span>
+                                                                <CalendarIcon size={20} className="text-muted-foreground" />
+                                                                <span className="text-[9px] font-semibold text-muted-foreground mt-1">Free Day</span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -889,7 +889,7 @@ export default function CalendarPage() {
 
                             {/* AGENDA VIEW */}
                             {currentView === 'agenda' && (
-                                <div className="p-5 divide-y divide-white/5">
+                                <div className="p-5 divide-y divide-border">
                                     {activeTermEvents.map((event, idx) => {
                                         const style = CATEGORY_STYLES[event.category] || CATEGORY_STYLES.academic;
                                         const eventDate = new Date(event.date);
@@ -907,11 +907,11 @@ export default function CalendarPage() {
                                                     {/* Event Metadata */}
                                                     <div className="space-y-1">
                                                         <div className="flex items-center gap-2 flex-wrap">
-                                                            <h3 className="text-white font-bold text-sm leading-tight flex items-center gap-1.5">
+                                                            <h3 className="text-foreground font-bold text-sm leading-tight flex items-center gap-1.5">
                                                                 {event.is_important && <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />}
                                                                 {event.title}
                                                             </h3>
-                                                            <span className="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold bg-white/5 text-slate-400">
+                                                            <span className="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold bg-muted/50 text-muted-foreground">
                                                                 {style.label}
                                                             </span>
                                                             {event.is_important && (
@@ -925,10 +925,10 @@ export default function CalendarPage() {
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <p className="text-slate-400 text-xs leading-relaxed max-w-xl">{event.description || 'No description provided.'}</p>
+                                                        <p className="text-muted-foreground text-xs leading-relaxed max-w-xl">{event.description || 'No description provided.'}</p>
                                                         
                                                         {/* Time, location, organizer */}
-                                                        <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 pt-1">
+                                                        <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground pt-1">
                                                             {event.start_time && (
                                                                 <span className="flex items-center gap-1"><Clock size={11} /> {formatTime(event.start_time)}{event.end_time && ` - ${formatTime(event.end_time)}`}</span>
                                                             )}
@@ -944,17 +944,17 @@ export default function CalendarPage() {
 
                                                 <div className="text-right sm:self-center">
                                                     <span className={`text-[10px] font-bold px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5
-                                                        ${countdown.past ? 'bg-slate-900 border-white/5 text-slate-600' : countdown.urgent ? 'bg-red-500/10 border-red-500/20 text-red-400 animate-pulse' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'}
+                                                        ${countdown.past ? 'bg-card border-border text-muted-foreground' : countdown.urgent ? 'bg-red-500/10 border-red-500/20 text-red-400 animate-pulse' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'}
                                                     `}>
                                                         <Clock size={10} />
                                                         {countdown.text}
                                                     </span>
                                                     {isAdmin && (
                                                         <div className="flex justify-end gap-1.5 mt-2">
-                                                            <button onClick={() => openEditModal(event)} className="p-1 rounded bg-white/5 hover:bg-sky-500/20 hover:text-sky-300 text-slate-400 transition-colors" title="Edit">
+                                                            <button onClick={() => openEditModal(event)} className="p-1 rounded bg-muted/50 hover:bg-sky-500/20 hover:text-primary text-muted-foreground transition-colors" title="Edit">
                                                                 <Edit3 size={11} />
                                                             </button>
-                                                            <button onClick={() => handleDeleteEvent(event.id)} className="p-1 rounded bg-white/5 hover:bg-red-500/20 hover:text-red-400 text-slate-400 transition-colors" title="Delete">
+                                                            <button onClick={() => handleDeleteEvent(event.id)} className="p-1 rounded bg-muted/50 hover:bg-red-500/20 hover:text-red-400 text-muted-foreground transition-colors" title="Delete">
                                                                 <Trash2 size={11} />
                                                             </button>
                                                         </div>
@@ -965,7 +965,7 @@ export default function CalendarPage() {
                                     })}
 
                                     {activeTermEvents.length === 0 && (
-                                        <div className="py-20 text-center text-slate-500">
+                                        <div className="py-20 text-center text-muted-foreground">
                                             <CalendarIcon size={32} className="mx-auto mb-2 opacity-30" />
                                             No calendar events found for this term.
                                         </div>
@@ -979,13 +979,13 @@ export default function CalendarPage() {
 
                 {/* Right Side: Upcoming Events & Milestones Panel */}
                 <div className="space-y-6">
-                    <div className="rounded-3xl border border-white/5 p-5 space-y-4"
-                        style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
-                        <div className="flex items-center justify-between pb-3 border-b border-white/5">
-                            <h3 className="text-white font-bold text-sm flex items-center gap-1.5">
-                                <CalendarDays className="text-sky-400" size={16} /> Upcoming Events
+                    <div className="rounded-3xl border border-border p-5 space-y-4"
+                        >
+                        <div className="flex items-center justify-between pb-3 border-b border-border">
+                            <h3 className="text-foreground font-bold text-sm flex items-center gap-1.5">
+                                <CalendarDays className="text-primary" size={16} /> Upcoming Events
                             </h3>
-                            <span className="text-[10px] text-slate-500 font-bold">{upcomingEventsList.length} Upcoming</span>
+                            <span className="text-[10px] text-muted-foreground font-bold">{upcomingEventsList.length} Upcoming</span>
                         </div>
 
                         <div className="space-y-3">
@@ -997,15 +997,15 @@ export default function CalendarPage() {
                                     <div 
                                         key={event.id || idx} 
                                         onClick={() => setSelectedEventDetails(event)}
-                                        className="p-3 bg-white/[0.02] border border-white/5 hover:border-white/10 rounded-2xl cursor-pointer hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col gap-2"
+                                        className="p-3 bg-muted/35 border border-border hover:border-border rounded-2xl cursor-pointer hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col gap-2"
                                     >
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                                <p className="text-white text-xs font-bold truncate flex items-center gap-1.5">
+                                                <p className="text-foreground text-xs font-bold truncate flex items-center gap-1.5">
                                                     {event.is_important && <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />}
                                                     {event.title}
                                                 </p>
-                                                <p className="text-slate-500 text-[10px] mt-0.5">
+                                                <p className="text-muted-foreground text-[10px] mt-0.5">
                                                     {new Date(event.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                                                 </p>
                                             </div>
@@ -1015,10 +1015,10 @@ export default function CalendarPage() {
                                         </div>
 
                                         <div className="flex items-center justify-between text-[10px]">
-                                            <span className="text-slate-400 flex items-center gap-1">
+                                            <span className="text-muted-foreground flex items-center gap-1">
                                                 <Clock size={11} /> {event.start_time ? formatTime(event.start_time) : 'All Day'}
                                             </span>
-                                            <span className={`font-bold ${countdown.urgent ? 'text-red-400 animate-pulse' : 'text-sky-400'}`}>
+                                            <span className={`font-bold ${countdown.urgent ? 'text-red-400 animate-pulse' : 'text-primary'}`}>
                                                 {countdown.text}
                                             </span>
                                         </div>
@@ -1027,7 +1027,7 @@ export default function CalendarPage() {
                             })}
 
                             {upcomingEventsList.length === 0 && (
-                                <div className="text-center py-10 text-slate-600">
+                                <div className="text-center py-10 text-muted-foreground">
                                     <Info size={20} className="mx-auto mb-1.5 opacity-30" />
                                     <p className="text-xs">No upcoming events scheduled</p>
                                 </div>
@@ -1040,7 +1040,7 @@ export default function CalendarPage() {
             {/* HOVER TOOLTIP POPUP */}
             {hoveredEvent && (
                 <div 
-                    className="absolute z-50 p-4 bg-slate-950/90 border border-white/15 rounded-2xl shadow-2xl text-left text-xs pointer-events-none max-w-xs backdrop-blur-md animate-in fade-in duration-100"
+                    className="absolute z-50 p-4 bg-background/90 border border-border rounded-2xl shadow-2xl text-left text-xs pointer-events-none max-w-xs backdrop-blur-md animate-in fade-in duration-100"
                     style={{
                         left: hoverPosition.x,
                         top: hoverPosition.y,
@@ -1049,13 +1049,13 @@ export default function CalendarPage() {
                 >
                     <div className="space-y-2">
                         <div className="flex items-start justify-between gap-3">
-                            <h4 className="text-white font-bold text-xs">{hoveredEvent.title}</h4>
-                            <span className="text-[8px] uppercase tracking-wider bg-white/10 px-1.5 py-0.5 rounded text-slate-300">
+                            <h4 className="text-foreground font-bold text-xs">{hoveredEvent.title}</h4>
+                            <span className="text-[8px] uppercase tracking-wider bg-muted px-1.5 py-0.5 rounded text-foreground/85">
                                 {hoveredEvent.category}
                             </span>
                         </div>
-                        <p className="text-slate-400 text-[10px] leading-relaxed line-clamp-3">{hoveredEvent.description || 'No description.'}</p>
-                        <div className="border-t border-white/5 pt-1.5 space-y-1 text-slate-500 text-[9px]">
+                        <p className="text-muted-foreground text-[10px] leading-relaxed line-clamp-3">{hoveredEvent.description || 'No description.'}</p>
+                        <div className="border-t border-border pt-1.5 space-y-1 text-muted-foreground text-[9px]">
                             {hoveredEvent.start_time && <p>Time: {formatTime(hoveredEvent.start_time)}{hoveredEvent.end_time && ` - ${formatTime(hoveredEvent.end_time)}`}</p>}
                             {hoveredEvent.location && <p>Location: {hoveredEvent.location}</p>}
                             {hoveredEvent.organizer && <p>Organizer: {hoveredEvent.organizer}</p>}
@@ -1067,23 +1067,23 @@ export default function CalendarPage() {
             {/* EVENT DETAILS FULL VIEW MODAL */}
             {selectedEventDetails && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-                    <div className="w-full max-w-md bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95"
-                        style={{ background: 'linear-gradient(135deg, #0d1b2a 0%, #070e1a 100%)' }}>
-                        <div className="p-5 border-b border-white/5 flex items-center justify-between">
+                    <div className="w-full max-w-md bg-card border border-border rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95"
+                        data-card-surface="true">
+                        <div className="p-5 border-b border-border flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <span className={`w-3 h-3 rounded-full ${CATEGORY_STYLES[selectedEventDetails.category]?.dot || 'bg-slate-400'}`} />
-                                <span className="text-xs uppercase font-extrabold tracking-widest text-slate-400">
+                                <span className="text-xs uppercase font-extrabold tracking-widest text-muted-foreground">
                                     {CATEGORY_STYLES[selectedEventDetails.category]?.label || selectedEventDetails.category}
                                 </span>
                             </div>
-                            <button onClick={() => setSelectedEventDetails(null)} className="p-1.5 text-slate-500 hover:text-white hover:bg-white/10 rounded-xl transition-all">
+                            <button onClick={() => setSelectedEventDetails(null)} className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-all">
                                 <X size={16} />
                             </button>
                         </div>
 
-                        <div className="p-6 space-y-5 text-left text-slate-300 text-sm">
+                        <div className="p-6 space-y-5 text-left text-foreground/85 text-sm">
                             <div className="space-y-1.5">
-                                <h3 className="text-white font-serif font-black text-xl leading-snug">{selectedEventDetails.title}</h3>
+                                <h3 className="text-foreground font-serif font-black text-xl leading-snug">{selectedEventDetails.title}</h3>
                                 {selectedEventDetails.is_important && (
                                     <span className="inline-flex items-center gap-1.5 text-[9px] font-bold bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                         <ShieldAlert size={10} /> Important Notice
@@ -1091,21 +1091,21 @@ export default function CalendarPage() {
                                 )}
                             </div>
 
-                            <p className="text-slate-400 leading-relaxed text-xs">{selectedEventDetails.description || 'No description provided.'}</p>
+                            <p className="text-muted-foreground leading-relaxed text-xs">{selectedEventDetails.description || 'No description provided.'}</p>
 
-                            <div className="space-y-3 border-t border-white/5 pt-4">
+                            <div className="space-y-3 border-t border-border pt-4">
                                 {[
-                                    { label: 'Date', value: new Date(selectedEventDetails.date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), icon: <CalendarIcon size={14} className="text-sky-400" /> },
-                                    { label: 'Time', value: selectedEventDetails.start_time ? `${formatTime(selectedEventDetails.start_time)}${selectedEventDetails.end_time ? ` - ${formatTime(selectedEventDetails.end_time)}` : ''}` : 'All Day Event', icon: <Clock size={14} className="text-sky-400" /> },
-                                    { label: 'Location', value: selectedEventDetails.location || 'N/A', icon: <MapPin size={14} className="text-sky-400" /> },
-                                    { label: 'Organizer', value: selectedEventDetails.organizer || 'School Administration', icon: <User size={14} className="text-sky-400" /> },
-                                    { label: 'Target Audience', value: selectedEventDetails.audience === 'all' ? 'All Teachers & Parents' : selectedEventDetails.audience === 'teachers' ? 'Teachers Only' : 'Parents Only', icon: <Users size={14} className="text-sky-400" /> },
+                                    { label: 'Date', value: new Date(selectedEventDetails.date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), icon: <CalendarIcon size={14} className="text-primary" /> },
+                                    { label: 'Time', value: selectedEventDetails.start_time ? `${formatTime(selectedEventDetails.start_time)}${selectedEventDetails.end_time ? ` - ${formatTime(selectedEventDetails.end_time)}` : ''}` : 'All Day Event', icon: <Clock size={14} className="text-primary" /> },
+                                    { label: 'Location', value: selectedEventDetails.location || 'N/A', icon: <MapPin size={14} className="text-primary" /> },
+                                    { label: 'Organizer', value: selectedEventDetails.organizer || 'School Administration', icon: <User size={14} className="text-primary" /> },
+                                    { label: 'Target Audience', value: selectedEventDetails.audience === 'all' ? 'All Teachers & Parents' : selectedEventDetails.audience === 'teachers' ? 'Teachers Only' : 'Parents Only', icon: <Users size={14} className="text-primary" /> },
                                 ].map(({ label, value, icon }) => (
                                     <div key={label} className="flex items-start gap-3 text-xs">
                                         <span className="mt-0.5">{icon}</span>
                                         <div>
-                                            <p className="text-slate-500 text-[10px] uppercase font-bold">{label}</p>
-                                            <p className="text-white font-medium mt-0.5">{value}</p>
+                                            <p className="text-muted-foreground text-[10px] uppercase font-bold">{label}</p>
+                                            <p className="text-foreground font-medium mt-0.5">{value}</p>
                                         </div>
                                     </div>
                                 ))}
@@ -1113,9 +1113,9 @@ export default function CalendarPage() {
                         </div>
 
                         {/* Modal Footer Controls */}
-                        <div className="p-4 bg-slate-950/60 border-t border-white/5 flex gap-3 justify-end">
+                        <div className="p-4 bg-background border-t border-border flex gap-3 justify-end">
                             <button onClick={() => setSelectedEventDetails(null)} 
-                                className="px-4 py-2 border border-white/10 hover:bg-white/5 text-slate-300 font-bold text-xs rounded-xl transition-all">
+                                className="px-4 py-2 border border-border hover:bg-muted/50 text-foreground/85 font-bold text-xs rounded-xl transition-all">
                                 Close
                             </button>
                             {isAdmin && (
@@ -1138,10 +1138,10 @@ export default function CalendarPage() {
             {/* CREATE / EDIT EVENT FORM MODAL */}
             {showEventModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-                    <div className="w-full max-w-lg bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 my-8">
-                        <div className="p-5 border-b border-white/5 flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-white font-serif">{isEditing ? 'Reschedule & Edit Event' : 'Schedule Academic Event'}</h2>
-                            <button onClick={() => setShowEventModal(false)} className="p-1.5 text-slate-500 hover:text-white hover:bg-white/10 rounded-xl transition-all">
+                    <div className="w-full max-w-lg bg-card border border-border rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 my-8">
+                        <div className="p-5 border-b border-border flex items-center justify-between">
+                            <h2 className="text-lg font-bold text-foreground font-serif">{isEditing ? 'Reschedule & Edit Event' : 'Schedule Academic Event'}</h2>
+                            <button onClick={() => setShowEventModal(false)} className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-all">
                                 <X size={16} />
                             </button>
                         </div>
@@ -1154,129 +1154,129 @@ export default function CalendarPage() {
                             )}
 
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Event Title *</label>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Event Title *</label>
                                 <input 
                                     type="text" required value={form.title} 
                                     onChange={e => setForm({ ...form, title: e.target.value })}
                                     placeholder="e.g. Annual PTA Meeting, First CA Week..."
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50" 
+                                    className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50" 
                                 />
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Date *</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Date *</label>
                                     <input 
                                         type="date" required value={form.date} 
                                         onChange={e => setForm({ ...form, date: e.target.value })}
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 focus:text-white cursor-pointer" 
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 focus:text-white cursor-pointer" 
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Category *</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Category *</label>
                                     <select 
                                         value={form.category} 
                                         onChange={e => setForm({ ...form, category: e.target.value as any })}
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
                                     >
-                                        <option value="academic" className="bg-slate-900">Academic Deadlines</option>
-                                        <option value="holiday" className="bg-slate-900">Public Holidays</option>
-                                        <option value="exam" className="bg-slate-900">Examinations</option>
-                                        <option value="meeting" className="bg-slate-900">PTA/Meetings</option>
-                                        <option value="sports" className="bg-slate-900">Sports / Co-curricular</option>
+                                        <option value="academic" className="bg-card">Academic Deadlines</option>
+                                        <option value="holiday" className="bg-card">Public Holidays</option>
+                                        <option value="exam" className="bg-card">Examinations</option>
+                                        <option value="meeting" className="bg-card">PTA/Meetings</option>
+                                        <option value="sports" className="bg-card">Sports / Co-curricular</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Start Time</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Start Time</label>
                                     <input 
                                         type="time" value={form.start_time} 
                                         onChange={e => setForm({ ...form, start_time: e.target.value })}
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer" 
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer" 
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">End Time</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">End Time</label>
                                     <input 
                                         type="time" value={form.end_time} 
                                         onChange={e => setForm({ ...form, end_time: e.target.value })}
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer" 
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer" 
                                     />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Location</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Location</label>
                                     <input 
                                         type="text" value={form.location} 
                                         onChange={e => setForm({ ...form, location: e.target.value })}
                                         placeholder="e.g. School Hall, Classroom Block..."
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50" 
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50" 
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Organizer</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Organizer</label>
                                     <input 
                                         type="text" value={form.organizer} 
                                         onChange={e => setForm({ ...form, organizer: e.target.value })}
                                         placeholder="e.g. Sports Master, Principal..."
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50" 
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50" 
                                     />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Audience</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Audience</label>
                                     <select 
                                         value={form.audience} 
                                         onChange={e => setForm({ ...form, audience: e.target.value as any })}
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
                                     >
-                                        <option value="all" className="bg-slate-900">All (Teachers & Parents)</option>
-                                        <option value="teachers" className="bg-slate-900">Teachers Only</option>
-                                        <option value="parents" className="bg-slate-900">Parents Only</option>
+                                        <option value="all" className="bg-card">All (Teachers & Parents)</option>
+                                        <option value="teachers" className="bg-card">Teachers Only</option>
+                                        <option value="parents" className="bg-card">Parents Only</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Priority Level</label>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Priority Level</label>
                                     <select 
                                         value={form.priority} 
                                         onChange={e => setForm({ ...form, priority: e.target.value as any })}
-                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
+                                        className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
                                     >
-                                        <option value="low" className="bg-slate-900">Low</option>
-                                        <option value="medium" className="bg-slate-900">Medium</option>
-                                        <option value="high" className="bg-slate-900">High</option>
+                                        <option value="low" className="bg-card">Low</option>
+                                        <option value="medium" className="bg-card">Medium</option>
+                                        <option value="high" className="bg-card">High</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Term Selection *</label>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Term Selection *</label>
                                 <select 
                                     required value={form.term} 
                                     onChange={e => setForm({ ...form, term: e.target.value })}
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
+                                    className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 cursor-pointer"
                                 >
-                                    <option value="" disabled className="bg-slate-900">Select Term...</option>
+                                    <option value="" disabled className="bg-card">Select Term...</option>
                                     {terms.map(t => (
-                                        <option key={t.id} value={t.id} className="bg-slate-900">{t.name} ({t.academic_year_name})</option>
+                                        <option key={t.id} value={t.id} className="bg-card">{t.name} ({t.academic_year_name})</option>
                                     ))}
                                 </select>
                             </div>
 
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Description</label>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Description</label>
                                 <textarea 
                                     value={form.description} 
                                     onChange={e => setForm({ ...form, description: e.target.value })}
                                     placeholder="Enter detailed description, expectations, dress codes, guidelines..."
                                     rows={3}
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 resize-none" 
+                                    className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-white text-sm focus:outline-none focus:border-sky-500/50 resize-none" 
                                 />
                             </div>
 
@@ -1288,17 +1288,17 @@ export default function CalendarPage() {
                                     onChange={e => setForm({ ...form, is_important: e.target.checked })}
                                     className="w-4 h-4 accent-sky-500 cursor-pointer"
                                 />
-                                <label htmlFor="is_important" className="text-xs text-slate-300 font-medium cursor-pointer">
+                                <label htmlFor="is_important" className="text-xs text-foreground/85 font-medium cursor-pointer">
                                     Mark as Important Notice (Red accent and badge highlight)
                                 </label>
                             </div>
 
                             {/* Publish Buttons */}
-                            <div className="flex gap-3 pt-4 border-t border-white/5">
+                            <div className="flex gap-3 pt-4 border-t border-border">
                                 <button 
                                     type="button" 
                                     onClick={() => setShowEventModal(false)}
-                                    className="flex-1 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-bold rounded-xl text-xs uppercase tracking-wider transition-all"
+                                    className="flex-1 py-3 bg-muted/50 hover:bg-muted border border-border text-foreground/85 font-bold rounded-xl text-xs uppercase tracking-wider transition-all"
                                 >
                                     Cancel
                                 </button>

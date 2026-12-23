@@ -27,9 +27,9 @@ export interface TenantBranding {
 
 const DEFAULT_TENANT: TenantBranding = {
     schoolId: null,
-    slug: 'anyi',
-    name: 'Anyi Primary School',
-    shortName: 'Anyi Primary',
+    slug: 'skulify',
+    name: 'Academic Portal',
+    shortName: 'Skulify',
     motto: 'Excellence, Discipline & Discovery',
     platformName: 'Skulify Academic Portal',
     logoUrl: null,
@@ -182,7 +182,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
             root.style.setProperty('--success', accentHsl);
             root.style.setProperty('--success-foreground', getContrastForegroundHsl(tenant.accentColor));
         }
-        document.title = `${tenant.name} · ${tenant.platformName}`;
+        const cleanName = tenant.name && !/anyi\s+primary/i.test(tenant.name) ? tenant.name : '';
+        document.title = cleanName ? `${cleanName} · Skulify` : 'Skulify';
     }, [tenant]);
 
     const queueOutboxCount = useCallback((count: number) => {

@@ -308,3 +308,49 @@ def seed_default_roles_for_school(school=None):
             role.permissions.set(perms)
         created_roles.append(role)
     return created_roles
+
+
+class ActivityAuditLog(models.Model):
+    """
+    Platform-wide timestamped audit trail of every activity across all dashboards
+    (Admin, Teacher, Parent, Pupil, and Super Admin), viewable in the Super Admin Console.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    school = models.ForeignKey(
+        School,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='audit_logs',
+    )
+    actor = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='activity_audit_logs',
+    )
+    actor_name = models.CharField(max_length=160, blank=True, default='')
+    actor_email = models.CharField(max_length=160, blank=True, default='')
+    actor_role = models.CharField(max_length=40, blank=True, default='anonymous', db_index=True)
+    action = models.CharField(max_length=32, db_index=True)
+    method = models.CharField(max_length=10, default='POST')
+    module = models.CharField(max_length=40, blank=True, default='general', db_index=True)
+    path = models.CharField(max_length=255)
+    status_code = models.PositiveSmallIntegerField(default=200)
+    duration_ms = models.PositiveIntegerField(default=0)
+    ip_address = models.CharField(max_length=64, blank=True, default='')
+    summary = models.CharField(max_length=255, blank=True, default='')
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        indexes = [
+            models.Index(fields=['-timestamp', 'school']),
+            models.Index(fields=['actor_role', '-timestamp']),
+            models.Index(fields=['module', '-timestamp']),
+        ]
+
+    def __str__(self):
+        return f'[{self.timestamp}] {self.actor_role}:{self.actor_email} {self.method} {self.path} ({self.status_code})'

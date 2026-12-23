@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+﻿import { useEffect, useState, useCallback } from 'react';
 import { UserPlus, Search, RefreshCw, Pencil, UserX, ChevronLeft, ChevronRight, UserCheck, XCircle, CheckCircle, } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import TeacherForm from './TeacherForm';
@@ -38,7 +38,7 @@ const PAGE_SIZE = 10;
 const STATUS_COLORS: Record<EmploymentStatus, string> = {
     full_time: 'bg-emerald-500/15 text-emerald-400',
     part_time: 'bg-amber-500/15 text-amber-400',
-    contract: 'bg-sky-500/15 text-sky-400',
+    contract: 'bg-sky-500/15 text-primary',
 
 };
 
@@ -65,7 +65,7 @@ function ConfirmDeactivate({ teacher, onConfirm, onCancel, loading, }: {
             </div>
             <div className="flex gap-3 mt-4">
                 <button onClick={onCancel}
-                    className="flex-1 py-2.5 rounded-xl text-sm text-slate-400 border border-white/10 hover:bg-white/5 hover:text-white transition-all" >
+                    className="flex-1 py-2.5 rounded-xl text-sm text-muted-foreground border border-border hover:bg-muted/50 hover:text-foreground transition-all" >
                     Cancel
                 </button>
                 <button onClick={onConfirm} disabled={loading}
@@ -97,23 +97,23 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
     };
 
     return (
-        <div className="space-y-6 text-slate-300">
+        <div className="space-y-6 text-foreground/85">
             {/* Top Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col justify-between">
-                    <span className="text-xs text-slate-500 font-semibold uppercase">Assigned Class</span>
-                    <span className="text-lg font-bold text-white mt-1">
+                <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col justify-between">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase">Assigned Class</span>
+                    <span className="text-lg font-bold text-foreground mt-1">
                         {profile?.assigned_class || 'No class assigned'}
                     </span>
                 </div>
-                <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col justify-between">
-                    <span className="text-xs text-slate-500 font-semibold uppercase">Students under care</span>
-                    <span className="text-lg font-bold text-sky-400 mt-1">
+                <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col justify-between">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase">Students under care</span>
+                    <span className="text-lg font-bold text-primary mt-1">
                         {profile?.assigned_class ? `${studentCount} Students` : '0 Students'}
                     </span>
                 </div>
-                <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col justify-between">
-                    <span className="text-xs text-slate-500 font-semibold uppercase">Salary Status</span>
+                <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col justify-between">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase">Salary Status</span>
                     <span className="inline-flex items-center gap-1.5 text-emerald-400 text-sm font-semibold mt-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         Paid (On Schedule)
@@ -125,25 +125,25 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Personal Info */}
                 <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider">Personal Details</h4>
+                    <h4 className="text-xs font-bold text-primary uppercase tracking-wider">Personal Details</h4>
                     <div className="space-y-2.5">
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Email</span>
-                            <span className="text-white font-medium">{teacher.email}</span>
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Email</span>
+                            <span className="text-foreground font-medium">{teacher.email}</span>
                         </div>
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Phone</span>
-                            <span className="text-white font-medium">{teacher.phone || 'N/A'}</span>
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Phone</span>
+                            <span className="text-foreground font-medium">{teacher.phone || 'N/A'}</span>
                         </div>
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Date of Birth</span>
-                            <span className="text-white font-medium">
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Date of Birth</span>
+                            <span className="text-foreground font-medium">
                                 {teacher.date_of_birth ? new Date(teacher.date_of_birth).toLocaleDateString() : 'N/A'}
                             </span>
                         </div>
                         <div className="flex justify-between pb-2 text-sm">
-                            <span className="text-slate-500">Address</span>
-                            <span className="text-white font-medium text-right max-w-[200px] truncate" title={teacher.address || undefined}>
+                            <span className="text-muted-foreground">Address</span>
+                            <span className="text-foreground font-medium text-right max-w-[200px] truncate" title={teacher.address || undefined}>
                                 {teacher.address || 'N/A'}
                             </span>
                         </div>
@@ -152,27 +152,27 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
 
                 {/* Employment Info */}
                 <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider">Employment Details</h4>
+                    <h4 className="text-xs font-bold text-primary uppercase tracking-wider">Employment Details</h4>
                     <div className="space-y-2.5">
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Staff ID</span>
-                            <span className="text-white font-mono font-medium">{profile?.staff_id || 'N/A'}</span>
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Staff ID</span>
+                            <span className="text-foreground font-mono font-medium">{profile?.staff_id || 'N/A'}</span>
                         </div>
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Status</span>
-                            <span className="text-white font-medium">
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Status</span>
+                            <span className="text-foreground font-medium">
                                 {profile?.employment_status ? getStatusLabel(profile.employment_status) : 'N/A'}
                             </span>
                         </div>
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Date Joined</span>
-                            <span className="text-white font-medium">
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Date Joined</span>
+                            <span className="text-foreground font-medium">
                                 {profile?.date_of_joining ? new Date(profile.date_of_joining).toLocaleDateString() : 'N/A'}
                             </span>
                         </div>
                         <div className="flex justify-between pb-2 text-sm">
-                            <span className="text-slate-500">Experience</span>
-                            <span className="text-white font-medium">
+                            <span className="text-muted-foreground">Experience</span>
+                            <span className="text-foreground font-medium">
                                 {profile?.years_of_experience !== undefined ? `${profile.years_of_experience} Years` : 'N/A'}
                             </span>
                         </div>
@@ -183,19 +183,19 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
             {/* Academic Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
                 <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider">Academic Profile</h4>
+                    <h4 className="text-xs font-bold text-primary uppercase tracking-wider">Academic Profile</h4>
                     <div className="space-y-2.5">
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Qualification</span>
-                            <span className="text-white font-medium">{profile?.highest_qualification || 'N/A'}</span>
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Qualification</span>
+                            <span className="text-foreground font-medium">{profile?.highest_qualification || 'N/A'}</span>
                         </div>
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Specialization</span>
-                            <span className="text-white font-medium">{profile?.specialization || 'N/A'}</span>
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Specialization</span>
+                            <span className="text-foreground font-medium">{profile?.specialization || 'N/A'}</span>
                         </div>
                         <div className="flex justify-between pb-2 text-sm">
-                            <span className="text-slate-500">Subjects Taught</span>
-                            <span className="text-white font-medium text-right max-w-[200px] truncate" title={profile?.subjects_taught || undefined}>
+                            <span className="text-muted-foreground">Subjects Taught</span>
+                            <span className="text-foreground font-medium text-right max-w-[200px] truncate" title={profile?.subjects_taught || undefined}>
                                 {profile?.subjects_taught || 'N/A'}
                             </span>
                         </div>
@@ -204,22 +204,22 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
 
                 {/* Financial & Audit Info */}
                 <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider">Financial & Audit Info</h4>
+                    <h4 className="text-xs font-bold text-primary uppercase tracking-wider">Financial & Audit Info</h4>
                     <div className="space-y-2.5">
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Monthly Salary</span>
-                            <span className="text-white font-medium">
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Monthly Salary</span>
+                            <span className="text-foreground font-medium">
                                 {profile?.monthly_salary ? `₦${Number(profile.monthly_salary).toLocaleString()}` : 'N/A'}
                             </span>
                         </div>
-                        <div className="flex justify-between border-b border-white/5 pb-2 text-sm">
-                            <span className="text-slate-500">Last Login</span>
-                            <span className="text-white text-xs font-medium font-mono">
+                        <div className="flex justify-between border-b border-border pb-2 text-sm">
+                            <span className="text-muted-foreground">Last Login</span>
+                            <span className="text-foreground text-xs font-medium font-mono">
                                 {teacher.last_login ? new Date(teacher.last_login).toLocaleString() : 'Never logged in'}
                             </span>
                         </div>
                         <div className="flex justify-between pb-2 text-sm">
-                            <span className="text-slate-500">Account Status</span>
+                            <span className="text-muted-foreground">Account Status</span>
                             <span className={`font-semibold ${teacher.is_active ? 'text-emerald-400' : 'text-red-400'}`}>
                                 {teacher.is_active ? 'Active' : 'Inactive'}
                             </span>
@@ -229,16 +229,16 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
             </div>
 
             {/* Emergency Contact */}
-            <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
-                <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider">Emergency Contact</h4>
+            <div className="p-4 rounded-xl bg-muted/50 border border-border space-y-3">
+                <h4 className="text-xs font-bold text-primary uppercase tracking-wider">Emergency Contact</h4>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
-                        <span className="text-slate-500 block text-xs">Contact Name</span>
-                        <span className="text-white font-medium">{profile?.emergency_contact_name || 'N/A'}</span>
+                        <span className="text-muted-foreground block text-xs">Contact Name</span>
+                        <span className="text-foreground font-medium">{profile?.emergency_contact_name || 'N/A'}</span>
                     </div>
                     <div>
-                        <span className="text-slate-500 block text-xs">Contact Phone</span>
-                        <span className="text-white font-medium">{profile?.emergency_contact_phone || 'N/A'}</span>
+                        <span className="text-muted-foreground block text-xs">Contact Phone</span>
+                        <span className="text-foreground font-medium">{profile?.emergency_contact_phone || 'N/A'}</span>
                     </div>
                 </div>
             </div>
@@ -247,7 +247,7 @@ function TeacherDetailView({ teacher, studentCount, onClose }: TeacherDetailView
             <div className="flex gap-3 pt-2">
                 <button
                     onClick={onClose}
-                    className="w-full py-2.5 rounded-xl text-sm font-semibold text-slate-400 border border-white/10 hover:bg-white/5 hover:text-white transition-all"
+                    className="w-full py-2.5 rounded-xl text-sm font-semibold text-muted-foreground border border-border hover:bg-muted/50 hover:text-foreground transition-all"
                 >
                     Close Profile
                 </button>
@@ -368,8 +368,8 @@ export default function Teachers() {
             <div className="flex items-start justify-between flex-wrap gap-4">
 
                 <div>
-                    <h2 className="text-white text-2xl font-black font-serif"> Teachers </h2>
-                    <p className="text-slate-500 text-sm mt-0.5">
+                    <h2 className="text-foreground text-2xl font-black font-serif"> Teachers </h2>
+                    <p className="text-muted-foreground text-sm mt-0.5">
                         {total > 0 ? `${total} teachers on staff` : 'No teachers yet'}
                     </p>
 
@@ -393,13 +393,13 @@ export default function Teachers() {
 
             {/* Filters */}
 
-            <div className="rounded-2xl border border-white/5 p-4 flex flex-wrap gap-3 bg-white/5">
+            <div className="rounded-2xl border border-border p-4 flex flex-wrap gap-3 bg-muted/50">
 
                 <div className="relative flex-1 min-w-[200px]">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search by name. email, staff ID..."
-                        className="w-full pl-9 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500/40 transition-all" />
+                        className="w-full pl-9 pr-4 py-2.5 bg-muted/50 border border-border rounded-xl text-white text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500/40 transition-all" />
                 </div>
 
                 <FilterDropdown
@@ -415,19 +415,19 @@ export default function Teachers() {
                 />
 
                 <button onClick={fetchTeachers}
-                    className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all" title="Refresh">
+                    className="p-2.5 rounded-xl bg-muted/50 border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-all" title="Refresh">
                     <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
                 </button>
             </div>
 
             {/* Table */}
-            <div className="rounded-2xl border border-white/5 overflow-hidden bg-gradient-to-br from-[#0d1b2a] to-[#0a1628]">
+            <div className="rounded-2xl border border-border overflow-hidden bg-gradient-to-br from-[#0d1b2a] to-[#0a1628]">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead>
-                            <tr className="border-b border-white/5">
+                            <tr className="border-b border-border">
                                 {['Teacher', 'Staff ID', 'Subjects', 'Class', 'Status', 'Active', 'Actions'].map((h) => (
-                                    <th key={h} className="text-left px-5 py-3.5 text-slate-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">
+                                    <th key={h} className="text-left px-5 py-3.5 text-muted-foreground text-xs font-semibold uppercase tracking-wide whitespace-nowrap">
                                         {h}
                                     </th>
                                 ))}
@@ -436,10 +436,10 @@ export default function Teachers() {
                         <tbody>
                             {loading ? (
                                 skeletonRows.map((_, i) => (
-                                    <tr key={i} className="border-b border-white/[0.04]">
+                                    <tr key={i} className="border-b border-border">
                                         {[1, 2, 3, 4, 5, 6, 7].map((j) => (
                                             <td key={j} className="px-5 py-4">
-                                                <div className="h-3 bg-white/5 rounded animate-pulse w-24" />
+                                                <div className="h-3 bg-muted/50 rounded animate-pulse w-24" />
                                             </td>
                                         ))}
                                     </tr>
@@ -448,8 +448,8 @@ export default function Teachers() {
                                 <tr>
                                     <td colSpan={7} className="px-5 py-16 text-center">
                                         <UserCheck size={36} className="text-slate-700 mx-auto mb-3" />
-                                        <p className="text-slate-500 text-sm"> No teachers found.</p>
-                                        <p className="text-slate-600 text-xs mt-1">
+                                        <p className="text-muted-foreground text-sm"> No teachers found.</p>
+                                        <p className="text-muted-foreground text-xs mt-1">
                                             {search || statusFilter
                                                 ? 'Try adjusting your filters.'
                                                 : 'Click "Add Teacher" to get started.'}
@@ -460,33 +460,33 @@ export default function Teachers() {
                                 teachers.map((t) => (
                                     <tr key={t.id}
                                         onClick={() => setViewTarget(t)}
-                                        className="border-b border-white/[0.02] hover:bg-white/[0.02] cursor-pointer transition-colors">
+                                        className="border-b border-border hover:bg-muted/35 cursor-pointer transition-colors">
 
                                         {/* Name & Profile */}
                                         <td className="px-5 py-3.5">
                                             <div className="flex items-center gap-3">
-                                                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-emerald-500 flex items-center justify-center text-white text-[10px] font-bold shrink-0">
+                                                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-emerald-500 flex items-center justify-center text-foreground text-[10px] font-bold shrink-0">
                                                     {getInitials(t)}
                                                 </div>
                                                 <div>
                                                     <div className="flex items-center gap-1.5">
-                                                        <p className="text-white text-xs font-semibold">{t.full_name}</p>
+                                                        <p className="text-foreground text-xs font-semibold">{t.full_name}</p>
                                                         {isClassTeacher(t) && (
-                                                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-400 font-semibold">
+                                                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-500/20 text-primary font-semibold">
                                                                 Class Teacher
                                                             </span>
                                                         )}
 
                                                     </div>
-                                                    <p className="text-slate-500 text-[11px]">{t.email}</p>
+                                                    <p className="text-muted-foreground text-[11px]">{t.email}</p>
                                                 </div>
                                             </div>
                                         </td>
 
                                         {/* Staff ID */}
-                                        <td className="px-5 py-3.5 text-slate-400 text-xs font-mono">{getStaffId(t)}</td>
-                                        <td className="px-5 py-3.5 text-slate-400 text-xs max-w-[160px] truncate">{getSubjects(t)}</td>
-                                        <td className="px-5 py-3.5 text-slate-400 text-xs">{getClass(t)}</td>
+                                        <td className="px-5 py-3.5 text-muted-foreground text-xs font-mono">{getStaffId(t)}</td>
+                                        <td className="px-5 py-3.5 text-muted-foreground text-xs max-w-[160px] truncate">{getSubjects(t)}</td>
+                                        <td className="px-5 py-3.5 text-muted-foreground text-xs">{getClass(t)}</td>
                                         <td className="px-5 py-3.5">
                                             <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full ${STATUS_COLORS[getStatus(t)]}`}>
                                                 <span className="w-1 h-1 rounded-full  bg-current" />
@@ -503,7 +503,7 @@ export default function Teachers() {
                                             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                                 <button 
                                                     onClick={() => setEditTarget(t)}
-                                                    className="p-1.5 rounded-lg text-slate-500 hover:text-sky-400 hover:bg-sky-500/10 transition-all" 
+                                                    className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all" 
                                                     title="Edit teacher"
                                                     aria-label={`Edit ${t.full_name}`}
                                                 >
@@ -539,15 +539,15 @@ export default function Teachers() {
 
                 {/* Pagination */}
                 {totalPages > 1 && (
-                    <div className="flex items-center justify-between px-5 py-3.5 border-t border-white/5">
-                        <p className="text-slate-500 text-xs">
+                    <div className="flex items-center justify-between px-5 py-3.5 border-t border-border">
+                        <p className="text-muted-foreground text-xs">
                             showing {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, total)} of {total} teachers
                         </p>
                         <div className="flex items-center gap-2">
                             <button 
                                 onClick={() => setPage((p) => Math.max(1, p - 1))} 
                                 disabled={page === 1}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                                 title="Previous Page"
                                 aria-label="Go to previous page"
                             >
@@ -557,15 +557,15 @@ export default function Teachers() {
                                 <button key={p} onClick={() => setPage(p)}
                                     className={`w-7 h-7 rounded-lg text-xs font-semibold transition-all
                     ${p === page
-                                            ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30'
-                                            : 'text-slate-400 hover:text-white hover:bg-white/10'}`}>
+                                            ? 'bg-sky-500/20 text-primary border border-sky-500/30'
+                                            : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
                                     {p}
                                 </button>
                             ))}
                             <button 
                                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                                 disabled={page === totalPages}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                                 title="Next Page"
                                 aria-label="Go to next page"
                             >

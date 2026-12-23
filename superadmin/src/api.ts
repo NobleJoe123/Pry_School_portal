@@ -96,6 +96,27 @@ export interface SchoolRole {
   users_count: number;
 }
 
+export interface ActivityAuditLog {
+  id: string;
+  timestamp: string;
+  school: string | null;
+  school_name: string;
+  school_slug: string | null;
+  actor: string | null;
+  actor_name: string;
+  actor_email: string;
+  actor_role: string;
+  action: string;
+  method: string;
+  module: string;
+  path: string;
+  status_code: number;
+  duration_ms: number;
+  ip_address: string;
+  summary: string;
+  metadata: Record<string, unknown>;
+}
+
 const API_BASE = '/api/platform';
 const TOKEN_KEY = 'skulify_platform_access';
 
@@ -248,4 +269,25 @@ export const platformApi = {
     request<void>(`/roles/${id}/`, {
       method: 'DELETE',
     }),
+  listAuditLogs: async (params?: {
+    school?: string;
+    role?: string;
+    module?: string;
+    action?: string;
+    date_from?: string;
+    date_to?: string;
+    search?: string;
+    page?: number;
+  }): Promise<{ count: number; results: ActivityAuditLog[] }> => {
+    const sp = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== '') sp.set(k, String(v));
+      });
+    }
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    const data = await request<any>(`/audit-logs/${qs}`);
+    if (Array.isArray(data)) return { count: data.length, results: data };
+    return { count: data.count ?? 0, results: data.results ?? [] };
+  },
 };

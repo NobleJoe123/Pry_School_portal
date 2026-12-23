@@ -29,6 +29,7 @@ export interface AuthTokens {
 export interface LoginRequest {
     identifier: string;
     password: string;
+    portal?: 'user' | 'admin';
 }
 
 export interface LoginResponse {

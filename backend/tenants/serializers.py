@@ -6,6 +6,7 @@ from .models import (
     SchoolSettings,
     PermissionCatalog,
     SchoolRole,
+    ActivityAuditLog,
     DEFAULT_ENABLED_MODULES,
     seed_default_roles_for_school,
 )
@@ -150,3 +151,23 @@ class OnboardSchoolAdminSerializer(serializers.Serializer):
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError('A user with this email already exists.')
         return value.lower()
+
+
+class ActivityAuditLogSerializer(serializers.ModelSerializer):
+    school_name = serializers.SerializerMethodField()
+    school_slug = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ActivityAuditLog
+        fields = [
+            'id', 'timestamp', 'school', 'school_name', 'school_slug',
+            'actor', 'actor_name', 'actor_email', 'actor_role',
+            'action', 'method', 'module', 'path', 'status_code',
+            'duration_ms', 'ip_address', 'summary', 'metadata',
+        ]
+
+    def get_school_name(self, obj):
+        return obj.school.name if obj.school else 'Platform'
+
+    def get_school_slug(self, obj):
+        return obj.school.slug if obj.school else None

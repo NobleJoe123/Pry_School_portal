@@ -122,6 +122,19 @@ class LoginView(APIView):
                 {'error': 'This account has been deactivated.'},
                 status=status.HTTP_403_FORBIDDEN
             )
+
+        portal = (request.data.get('portal') or '').strip().lower()
+        is_admin_account = user.role == 'admin' or user.is_superuser
+        if portal == 'user' and is_admin_account:
+            return Response(
+                {'error': 'Invalid credentials'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        if portal == 'admin' and not is_admin_account:
+            return Response(
+                {'error': 'Access denied. This portal is for school administrators only.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
         
         # Generate tokens
         refresh = RefreshToken.for_user(user)
@@ -1237,8 +1250,23 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         school_name = school.name if school else 'Anyi Primary School'
 
         scheduled_exam_date = timezone.localdate() + timedelta(days=7)
+        # Shift weekend exam dates to the following Monday so they follow real school days
+        if scheduled_exam_date.weekday() == 5:  # Saturday
+            scheduled_exam_date += timedelta(days=2)
+        elif scheduled_exam_date.weekday() == 6:  # Sunday
+            scheduled_exam_date += timedelta(days=1)
+
         exam_time = getattr(branding, 'exam_time_default', None) or '09:00 AM'
-        exam_hall = getattr(branding, 'exam_hall_default', None) or f'{school_name} Main Examination Hall (Block A)'
+        from academics.models import ExamHall
+        hall_qs = ExamHall.objects.filter(is_active=True)
+        if school:
+            hall_qs = hall_qs.filter(school=school)
+        default_hall = hall_qs.order_by('-is_default', 'name').first()
+        exam_hall = (
+            default_hall.name
+            if default_hall
+            else (getattr(branding, 'exam_hall_default', None) or f'{school_name} Main Examination Hall (Block A)')
+        )
 
         save_kwargs = {
             'password': hashed_password,

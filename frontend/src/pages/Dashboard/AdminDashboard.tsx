@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+﻿import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
     GraduationCap, UserCheck, UserPlus, BookOpen, RefreshCw,
@@ -748,47 +748,47 @@ function EnrollmentDetailModal({
 
     return (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 overflow-y-auto backdrop-blur-sm">
-            <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl max-w-3xl w-full my-8 overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[90vh]">
+            <div className="bg-card border border-border rounded-2xl shadow-2xl max-w-3xl w-full my-8 overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[90vh]">
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 bg-slate-950 border-b border-white/5 shrink-0">
+                <div className="flex items-center justify-between px-6 py-4 bg-background border-b border-border shrink-0">
                     <div>
-                        <h2 className="text-lg font-bold text-white">Enrollment Request Details</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">Submitted on {new Date(enrollment.created_at).toLocaleDateString()}</p>
+                        <h2 className="text-lg font-bold text-foreground">Enrollment Request Details</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">Submitted on {new Date(enrollment.created_at).toLocaleDateString()}</p>
                     </div>
-                    <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
+                    <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/50 transition-colors">
                         <X size={18} />
                     </button>
                 </div>
 
                 {/* Content */}
-                <div className="p-6 space-y-6 overflow-y-auto flex-1 text-slate-300">
+                <div className="p-6 space-y-6 overflow-y-auto flex-1 text-foreground/85">
                     {/* Parent Info */}
                     <div className="space-y-3">
                         <h3 className="text-sm font-bold text-sky-400 uppercase tracking-widest border-b border-sky-500/10 pb-1.5">Parent / Guardian Information</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Full Name</span>
-                                <span className="text-white text-sm font-semibold">{enrollment.parent_first_name} {enrollment.parent_last_name}</span>
+                                <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Full Name</span>
+                                <span className="text-foreground text-sm font-semibold">{enrollment.parent_first_name} {enrollment.parent_last_name}</span>
                             </div>
                             <div>
-                                <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Relationship to Pupil</span>
-                                <span className="text-white text-sm font-semibold capitalize">{enrollment.relationship_to_student}</span>
+                                <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Relationship to Pupil</span>
+                                <span className="text-foreground text-sm font-semibold capitalize">{enrollment.relationship_to_student}</span>
                             </div>
                             <div>
-                                <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Email Address</span>
-                                <span className="text-white text-sm font-mono">{enrollment.parent_email}</span>
+                                <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Email Address</span>
+                                <span className="text-foreground text-sm font-mono">{enrollment.parent_email}</span>
                             </div>
                             <div>
-                                <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Phone Number</span>
-                                <span className="text-white text-sm">{enrollment.parent_phone}</span>
+                                <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Phone Number</span>
+                                <span className="text-foreground text-sm">{enrollment.parent_phone}</span>
                             </div>
                             <div className="md:col-span-2">
-                                <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Residential Address</span>
-                                <span className="text-white text-sm">{enrollment.parent_address}</span>
+                                <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Residential Address</span>
+                                <span className="text-foreground text-sm">{enrollment.parent_address}</span>
                             </div>
                             <div className="md:col-span-2">
-                                <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Employment Details</span>
-                                <span className="text-white text-sm">{enrollment.employment_details || '—'}</span>
+                                <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Employment Details</span>
+                                <span className="text-foreground text-sm">{enrollment.employment_details || '—'}</span>
                             </div>
                         </div>
                     </div>
@@ -799,18 +799,18 @@ function EnrollmentDetailModal({
                             <h3 className="text-sm font-bold text-amber-400 uppercase tracking-widest border-b border-amber-500/10 pb-1.5">Scheduled Admission Enrolment Exam</h3>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-500/5 border border-amber-500/15">
                                 <div>
-                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Exam Date</span>
-                                    <span className="text-white text-sm font-semibold">
+                                    <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Exam Date</span>
+                                    <span className="text-foreground text-sm font-semibold">
                                         {enrollment.exam_date ? new Date(enrollment.exam_date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Exam Time</span>
-                                    <span className="text-white text-sm font-semibold">{enrollment.exam_time || '09:00 AM'}</span>
+                                    <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Exam Time</span>
+                                    <span className="text-foreground text-sm font-semibold">{enrollment.exam_time || '09:00 AM'}</span>
                                 </div>
                                 <div>
-                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Exam Hall</span>
-                                    <span className="text-white text-sm font-semibold">{enrollment.exam_hall || '—'}</span>
+                                    <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Exam Hall</span>
+                                    <span className="text-foreground text-sm font-semibold">{enrollment.exam_hall || '—'}</span>
                                 </div>
                             </div>
                         </div>
@@ -820,38 +820,38 @@ function EnrollmentDetailModal({
                     <div className="space-y-4">
                         <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-widest border-b border-emerald-500/10 pb-1.5">Enrolling Pupils ({enrollment.students_data?.length || 0})</h3>
                         {enrollment.students_data?.map((student: any, idx: number) => (
-                            <div key={idx} className="p-4 bg-white/[0.02] border border-white/5 rounded-xl space-y-3">
-                                <div className="flex items-center gap-3.5 pb-2 border-b border-white/5">
-                                    <div className="w-12 h-12 rounded-lg border border-dashed border-white/20 bg-white/5 flex flex-col items-center justify-center text-slate-500 select-none">
+                            <div key={idx} className="p-4 bg-muted/40 border border-border rounded-xl space-y-3">
+                                <div className="flex items-center gap-3.5 pb-2 border-b border-border">
+                                    <div className="w-12 h-12 rounded-lg border border-dashed border-border bg-muted/50 flex flex-col items-center justify-center text-muted-foreground select-none">
                                         <UserCircle size={20} className="opacity-40" />
                                         <span className="text-[7px] font-bold mt-0.5">PHOTO</span>
                                     </div>
                                     <div>
-                                        <h4 className="text-xs font-bold text-white uppercase tracking-wider">Pupil #{idx + 1}</h4>
-                                        <p className="text-[9px] text-slate-500 mt-0.5">Passport photo will be uploaded upon portal login.</p>
+                                        <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Pupil #{idx + 1}</h4>
+                                        <p className="text-[9px] text-muted-foreground mt-0.5">Passport photo will be uploaded upon portal login.</p>
                                     </div>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">First Name</span><span className="text-white font-medium">{student.first_name}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Middle Name</span><span className="text-white font-medium">{student.middle_name || '—'}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Last Name</span><span className="text-white font-medium">{student.last_name}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Date of Birth</span><span className="text-white font-medium">{student.dob}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Gender</span><span className="text-white font-medium">{student.gender === 'M' ? 'Male' : 'Female'}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Proposed Class</span><span className="text-amber-400 font-semibold">{student.class}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">State of Origin</span><span className="text-white font-medium">{student.state_of_origin || '—'}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Place of Birth</span><span className="text-white font-medium">{student.place_of_birth || '—'}</span></div>
-                                    <div><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Blood Group</span><span className="text-white font-medium">{student.blood_group || '—'}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">First Name</span><span className="text-foreground font-medium">{student.first_name}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Middle Name</span><span className="text-foreground font-medium">{student.middle_name || '—'}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Last Name</span><span className="text-foreground font-medium">{student.last_name}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Date of Birth</span><span className="text-foreground font-medium">{student.dob}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Gender</span><span className="text-foreground font-medium">{student.gender === 'M' ? 'Male' : 'Female'}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Proposed Class</span><span className="text-amber-400 font-semibold">{student.class}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">State of Origin</span><span className="text-foreground font-medium">{student.state_of_origin || '—'}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Place of Birth</span><span className="text-foreground font-medium">{student.place_of_birth || '—'}</span></div>
+                                    <div><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Blood Group</span><span className="text-foreground font-medium">{student.blood_group || '—'}</span></div>
                                     {student.medical_conditions && (
-                                        <div className="md:col-span-3"><span className="block text-[10px] text-slate-500 uppercase tracking-wider">Medical Conditions</span><span className="text-red-400 font-medium">{student.medical_conditions}</span></div>
+                                        <div className="md:col-span-3"><span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Medical Conditions</span><span className="text-red-400 font-medium">{student.medical_conditions}</span></div>
                                     )}
                                 </div>
                                 {student.emergency_contact_name && (
-                                    <div className="pt-2 border-t border-white/5 space-y-1.5">
+                                    <div className="pt-2 border-t border-border space-y-1.5">
                                         <span className="block text-[10px] font-bold text-amber-500/80 uppercase tracking-widest">Emergency Contact</span>
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                                            <div><span className="block text-[10px] text-slate-500">Name</span><span className="text-white font-medium">{student.emergency_contact_name}</span></div>
-                                            <div><span className="block text-[10px] text-slate-500">Phone</span><span className="text-white font-medium">{student.emergency_contact_phone}</span></div>
-                                            <div><span className="block text-[10px] text-slate-500">Relationship</span><span className="text-white font-medium capitalize">{student.emergency_contact_relationship}</span></div>
+                                            <div><span className="block text-[10px] text-muted-foreground">Name</span><span className="text-foreground font-medium">{student.emergency_contact_name}</span></div>
+                                            <div><span className="block text-[10px] text-muted-foreground">Phone</span><span className="text-foreground font-medium">{student.emergency_contact_phone}</span></div>
+                                            <div><span className="block text-[10px] text-muted-foreground">Relationship</span><span className="text-foreground font-medium capitalize">{student.emergency_contact_relationship}</span></div>
                                         </div>
                                     </div>
                                 )}
@@ -861,8 +861,8 @@ function EnrollmentDetailModal({
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 py-4 bg-slate-950 border-t border-white/5 shrink-0 flex justify-end gap-3">
-                    <button onClick={onClose} className="px-4 py-2 border border-white/10 hover:bg-white/5 text-slate-300 font-bold text-sm rounded-xl transition-all">Close</button>
+                <div className="px-6 py-4 bg-background border-t border-border shrink-0 flex justify-end gap-3">
+                    <button onClick={onClose} className="px-4 py-2 border border-border hover:bg-muted/50 text-foreground/85 font-bold text-sm rounded-xl transition-all">Close</button>
                     <button onClick={() => { onDeny(enrollment.id); onClose(); }} className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-sm rounded-xl transition-all">Deny Request</button>
                     <button onClick={() => { onApprove(enrollment.id); onClose(); }} className="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 text-emerald-950 font-black text-sm rounded-xl transition-all shadow-lg shadow-emerald-500/20">Verify & Enroll</button>
                 </div>
@@ -890,43 +890,43 @@ function ApprovalSuccessModal({
 
     return (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 backdrop-blur-sm">
-            <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95">
+            <div className="bg-card border border-emerald-500/30 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95">
                 <div className="px-6 py-8 text-center space-y-4">
                     <div className="w-16 h-16 mx-auto bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center border border-emerald-500/20">
                         <CheckCircle size={32} className="text-emerald-400" />
                     </div>
                     <div>
-                        <h2 className="text-xl font-bold text-white">Enrollment Approved!</h2>
-                        <p className="text-xs text-slate-500 mt-1">Temporary credentials & login link have been emailed to the parent.</p>
+                        <h2 className="text-xl font-bold text-foreground">Enrollment Approved!</h2>
+                        <p className="text-xs text-muted-foreground mt-1">Temporary credentials & login link have been emailed to the parent.</p>
                     </div>
 
-                    <div className="text-left space-y-3 bg-white/[0.02] border border-white/5 p-4 rounded-xl">
+                    <div className="text-left space-y-3 bg-muted/40 border border-border p-4 rounded-xl">
                         <div>
-                            <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Parent Email</span>
-                            <span className="text-slate-200 text-sm font-semibold font-mono">{data.parent_email}</span>
+                            <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Parent Email</span>
+                            <span className="text-foreground text-sm font-semibold font-mono">{data.parent_email}</span>
                         </div>
                         {data.temporary_username && (
-                            <div className="grid grid-cols-2 gap-2 border-t border-white/5 pt-2">
+                            <div className="grid grid-cols-2 gap-2 border-t border-border pt-2">
                                 <div>
-                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Temp Username</span>
+                                    <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Temp Username</span>
                                     <span className="text-amber-300 text-xs font-mono font-bold select-all">{data.temporary_username}</span>
                                 </div>
                                 <div>
-                                    <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Temp Password</span>
+                                    <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">Temp Password</span>
                                     <span className="text-amber-300 text-xs font-mono font-bold select-all">{data.temporary_password}</span>
                                 </div>
                             </div>
                         )}
-                        <div className="border-t border-white/5 pt-2">
-                            <span className="block text-[10px] text-slate-500 uppercase tracking-wider mb-1">Generated Admission Numbers</span>
+                        <div className="border-t border-border pt-2">
+                            <span className="block text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Generated Admission Numbers</span>
                             <div className="space-y-1.5 flex flex-col">
                                 {data.students?.map((student, i) => (
-                                    <div key={i} className="flex justify-between items-center bg-slate-950/40 px-2.5 py-1.5 rounded-lg border border-white/5">
-                                        <span className="text-slate-300 text-xs font-medium">{student.student_name}</span>
+                                    <div key={i} className="flex justify-between items-center bg-background px-2.5 py-1.5 rounded-lg border border-border">
+                                        <span className="text-foreground/85 text-xs font-medium">{student.student_name}</span>
                                         <div className="text-right">
                                             <span className="text-emerald-400 text-xs font-mono font-bold select-all">{student.admission_number}</span>
                                             {student.linking_pin && (
-                                                <span className="block text-[10px] text-slate-500 font-mono">PIN: {student.linking_pin}</span>
+                                                <span className="block text-[10px] text-muted-foreground font-mono">PIN: {student.linking_pin}</span>
                                             )}
                                         </div>
                                     </div>
@@ -936,7 +936,7 @@ function ApprovalSuccessModal({
                     </div>
                 </div>
 
-                <div className="px-6 py-4 bg-slate-950 border-t border-white/5">
+                <div className="px-6 py-4 bg-background border-t border-border">
                     <button onClick={onClose} className="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-emerald-950 font-black text-sm rounded-xl transition-all shadow-lg shadow-emerald-500/20">
                         Done
                     </button>

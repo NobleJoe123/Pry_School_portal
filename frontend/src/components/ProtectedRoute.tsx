@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+﻿import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 // Types
@@ -9,10 +9,10 @@ interface ProtectedRouteProps { allowedRoles?: string[]; }
 
 function LoadingScreen() {
     return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-950">
+        <div className="min-h-screen flex items-center justify-center bg-background">
             <div className="flex flex-col items-center gap-4">
                 <div className="premium-spinner" />
-                <p className="text-slate-400 text-sm font-semibold tracking-wide animate-pulse">
+                <p className="text-muted-foreground text-sm font-semibold tracking-wide animate-pulse">
                     Loading Portal...
                 </p>
             </div>
@@ -24,11 +24,11 @@ function LoadingScreen() {
 
 function UnauthorizedPage() {
     return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-950">
+        <div className="min-h-screen flex items-center justify-center bg-background">
             <div className="text-center">
                 <p className="text-6xl font-black text-slate-700 mb-4">403</p>
-                <p className="text-white font-semibold text-xl mb-2">Access Denied</p>
-                <p className="text-slate-400 text-sm mb-6">You do not have permission to access this page.</p>
+                <p className="text-foreground font-semibold text-xl mb-2">Access Denied</p>
+                <p className="text-muted-foreground text-sm mb-6">You do not have permission to access this page.</p>
                 <a href="/login" className="text-amber-400 text-sm hover:text-amber-300 transition-colors"> Back to Login </a>
             </div>
         </div>

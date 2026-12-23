@@ -1,5 +1,6 @@
+import time
 from django.http import JsonResponse
-from tenants.models import School
+from tenants.models import School, ActivityAuditLog
 
 
 LOCAL_HOSTS = {'localhost', '127.0.0.1', '0.0.0.0', 'backend', 'testserver'}
@@ -88,3 +89,118 @@ class TenantMiddleware:
                 )
 
         return self.get_response(request)
+
+
+SENSITIVE_KEYS = {'password', 'old_password', 'new_password', 'confirm_password', 'token', 'refresh', 'access', 'secret'}
+
+
+def _extract_module(path: str) -> str:
+    parts = [p for p in (path or '').strip('/').split('/') if p]
+    if len(parts) >= 2 and parts[0] == 'api':
+        seg = parts[1].lower()
+        if seg in {'auth', 'students', 'teachers', 'parents', 'tickets', 'notifications'}:
+            return 'accounts'
+        if seg in {'academics', 'reports'}:
+            return 'academics'
+        if seg in {'attendance'}:
+            return 'attendance'
+        if seg in {'finance', 'payroll', 'fees'}:
+            return 'finance'
+        if seg in {'platform', 'tenant', 'tenants'}:
+            return 'tenants'
+        return seg[:32]
+    return 'general'
+
+
+def _derive_action(method: str, path: str) -> str:
+    lower = (path or '').lower()
+    if '/login' in lower:
+        return 'LOGIN'
+    if '/logout' in lower:
+        return 'LOGOUT'
+    if '/approve' in lower:
+        return 'APPROVE'
+    if '/deny' in lower or '/reject' in lower:
+        return 'DENY'
+    if '/set_current' in lower or '/activate' in lower:
+        return 'ACTIVATE'
+    if '/lock' in lower:
+        return 'LOCK'
+    return {
+        'POST': 'CREATE',
+        'PUT': 'UPDATE',
+        'PATCH': 'UPDATE',
+        'DELETE': 'DELETE',
+    }.get(method.upper(), method.upper()[:16])
+
+
+def _get_client_ip(request) -> str:
+    xff = request.META.get('HTTP_X_FORWARDED_FOR')
+    if xff:
+        return xff.split(',')[0].strip()[:64]
+    return (request.META.get('REMOTE_ADDR') or '')[:64]
+
+
+class AuditLogMiddleware:
+    """
+    Captures timestamped audit logs for every mutation (POST/PUT/PATCH/DELETE)
+    across all API endpoints and dashboards, feeding Super Admin's Audit Logs view.
+    """
+
+    TRACKED_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
+    SKIP_PREFIXES = ('/api/auth/refresh', '/api/platform/auth/refresh', '/static/', '/media/')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = request.path or ''
+        method = (request.method or 'GET').upper()
+
+        if method not in self.TRACKED_METHODS or not path.startswith('/api/') or any(path.startswith(p) for p in self.SKIP_PREFIXES):
+            return self.get_response(request)
+
+        start = time.monotonic()
+        response = self.get_response(request)
+        duration_ms = int((time.monotonic() - start) * 1000)
+
+        try:
+            user = getattr(request, 'user', None)
+            is_auth = bool(user and getattr(user, 'is_authenticated', False))
+            # Skip unauthenticated failed probes except login/enrollment
+            if not is_auth and '/login' not in path and '/enrollment' not in path:
+                return response
+
+            actor = user if is_auth else None
+            actor_role = 'platform_admin' if (actor and (getattr(actor, 'is_platform_admin', False) or actor.is_superuser)) else (getattr(actor, 'role', None) or 'anonymous')
+            actor_name = getattr(actor, 'full_name', '') if actor else ''
+            actor_email = getattr(actor, 'email', '') if actor else ''
+            school = getattr(actor, 'school', None) or getattr(request, 'tenant', None)
+
+            action = _derive_action(method, path)
+            module = _extract_module(path)
+            summary = f'{action} {path}'[:255]
+
+            ActivityAuditLog.objects.create(
+                school=school,
+                actor=actor,
+                actor_name=actor_name[:160],
+                actor_email=actor_email[:160],
+                actor_role=str(actor_role)[:40],
+                action=action,
+                method=method[:10],
+                module=module,
+                path=path[:255],
+                status_code=getattr(response, 'status_code', 200),
+                duration_ms=duration_ms,
+                ip_address=_get_client_ip(request),
+                summary=summary,
+                metadata={
+                    'query': dict(request.GET.items()) if request.GET else {},
+                },
+            )
+        except Exception:
+            # Never break primary API responses due to audit logging errors
+            pass
+
+        return response

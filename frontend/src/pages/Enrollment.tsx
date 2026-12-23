@@ -1,4 +1,4 @@
-import { useState, useMemo, FormEvent } from 'react';
+﻿import { useState, useMemo, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../utils/api';
 import { useTheme } from '../context/ThemeContext';
@@ -266,7 +266,7 @@ export default function Enrollment() {
                       <p className="text-[10px] font-semibold">Photo</p>
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-slate-950/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 bg-background opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <Camera size={20} className="text-white" />
                   </div>
                 </div>
@@ -378,7 +378,7 @@ export default function Enrollment() {
                           <span className="text-[8px] font-bold">PASSPORT</span>
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-slate-950/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <div className="absolute inset-0 bg-background opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <Camera size={14} className="text-white" />
                       </div>
                     </div>

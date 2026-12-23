@@ -2,6 +2,7 @@ import logging
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action, api_view, permission_classes
@@ -20,6 +21,7 @@ from .models import (
     SchoolSettings,
     PermissionCatalog,
     SchoolRole,
+    ActivityAuditLog,
     DEFAULT_ENABLED_MODULES,
     seed_permission_catalog,
     seed_default_roles_for_school,
@@ -32,6 +34,7 @@ from .serializers import (
     PermissionCatalogSerializer,
     SchoolRoleSerializer,
     OnboardSchoolAdminSerializer,
+    ActivityAuditLogSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -486,4 +489,39 @@ class PlatformRoleViewSet(viewsets.ModelViewSet):
             return qs.filter(school__isnull=True)
         if school_id:
             return qs.filter(school_id=school_id)
+        return qs
+
+
+class PlatformAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Super Admin global activity & timestamp audit trail across all schools and dashboards.
+    Supports filtering by school, role, module, action, date_from, date_to, and search.
+    """
+    serializer_class = ActivityAuditLogSerializer
+    permission_classes = [IsPlatformAdmin]
+
+    def get_queryset(self):
+        qs = ActivityAuditLog.objects.select_related('school', 'actor').all()
+        params = self.request.query_params
+        if params.get('school'):
+            qs = qs.filter(school_id=params['school'])
+        if params.get('role'):
+            qs = qs.filter(actor_role=params['role'])
+        if params.get('module'):
+            qs = qs.filter(module=params['module'])
+        if params.get('action'):
+            qs = qs.filter(action__iexact=params['action'])
+        if params.get('date_from'):
+            qs = qs.filter(timestamp__date__gte=params['date_from'])
+        if params.get('date_to'):
+            qs = qs.filter(timestamp__date__lte=params['date_to'])
+        search = (params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(actor_email__icontains=search)
+                | Q(actor_name__icontains=search)
+                | Q(path__icontains=search)
+                | Q(summary__icontains=search)
+                | Q(ip_address__icontains=search)
+            )
         return qs

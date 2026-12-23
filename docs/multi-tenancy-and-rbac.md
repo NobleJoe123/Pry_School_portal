@@ -31,4 +31,5 @@ To separate platform-level SaaS operations from individual school portals, Skuli
   * **Schools & Onboarding (`/schools`):** Create, activate/suspend, and inspect tenant schools.
   * **UI/UX Branding Customizer (`/branding`):** Configure each school's colors, logos, animated spinner emblem, hero imagery, and landing copy (served dynamically to `TenantContext` on `:5173`).
   * **RBAC & Roles Manager (`/rbac`):** Inspect and configure tenant role matrices across onboarded schools.
+  * **Global Activity & Audit Logs (`/audit-logs`):** Real-time timestamped audit trail powered by `ActivityAuditLog` + `AuditLogMiddleware` (`/api/platform/audit-logs/`), capturing every write/auth activity across Admin, Teacher, Parent, Pupil, and Super Admin dashboards with filtering by school, role, module, date range, and free-text search.
 * **WCAG Auto-Contrast:** `frontend/src/context/TenantContext.tsx` computes relative luminance for custom tenant `--primary` colors and automatically sets `--primary-foreground` for high contrast in both Light and Dark themes.

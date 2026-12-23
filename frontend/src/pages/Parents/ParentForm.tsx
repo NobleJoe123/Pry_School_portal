@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+﻿import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { Camera, UserCircle } from 'lucide-react';
 import { Field, Input, Select, FormSection, SubmitButton } from '../../components/ui/Formfields';
 import { api, endpoints } from '../../utils/api';
@@ -279,7 +279,7 @@ export default function ParentForm({ parentId, onSuccess, onCancel }: ParentForm
           accept="image/*"
           className="hidden"
         />
-        <p className="text-slate-500 text-[10px] text-center">
+        <p className="text-muted-foreground text-[10px] text-center">
           Format: JPG, PNG, WEBP. Max size: 3MB.
         </p>
       </div>
@@ -374,15 +374,15 @@ export default function ParentForm({ parentId, onSuccess, onCancel }: ParentForm
           value={studentSearch}
           onChange={(e) => setStudentSearch(e.target.value)}
           placeholder="Search students by name or admission number..."
-          className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-xs placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-violet-500 focus:border-violet-500"
+          className="w-full px-3 py-2 bg-muted/50 border border-border rounded-xl text-white text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-violet-500 focus:border-violet-500"
         />
         
-        <div className="border border-white/5 rounded-xl p-3 bg-white/5 space-y-2 max-h-48 overflow-y-auto">
+        <div className="border border-border rounded-xl p-3 bg-muted/50 space-y-2 max-h-48 overflow-y-auto">
           {filteredStudents.length === 0 ? (
-            <p className="text-slate-600 text-xs text-center py-2">No matching students found.</p>
+            <p className="text-muted-foreground text-xs text-center py-2">No matching students found.</p>
           ) : (
             filteredStudents.map((student) => (
-              <label key={student.id} className="flex items-center gap-3 text-slate-300 text-xs cursor-pointer hover:text-white transition-colors py-1 border-b border-white/[0.02] last:border-0">
+              <label key={student.id} className="flex items-center gap-3 text-foreground/85 text-xs cursor-pointer hover:text-foreground transition-colors py-1 border-b border-border last:border-0">
                 <input
                   type="checkbox"
                   checked={form.student_ids.includes(student.id)}
@@ -391,7 +391,7 @@ export default function ParentForm({ parentId, onSuccess, onCancel }: ParentForm
                 />
                 <div className="flex flex-col">
                   <span className="font-semibold">{student.full_name}</span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-muted-foreground">
                     ID: {student.admission_number} {student.current_class ? `· Class: ${student.current_class}` : ''}
                   </span>
                 </div>
@@ -403,8 +403,8 @@ export default function ParentForm({ parentId, onSuccess, onCancel }: ParentForm
 
       <div className="flex gap-3 pt-2">
         <button type="button" onClick={onCancel}
-          className="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-400
-                     border border-white/10 hover:bg-white/5 hover:text-white transition-all">
+          className="flex-1 py-3 rounded-xl text-sm font-semibold text-muted-foreground
+                     border border-border hover:bg-muted/50 hover:text-foreground transition-all">
           Cancel
         </button>
         <div className="flex-1">

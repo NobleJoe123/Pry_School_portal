@@ -22,6 +22,9 @@
 
 ## 2. Authentication & Security Hardening
 
+* **Strict Portal Login Separation:**
+  * Standard user login (`/login`) passes `portal: 'user'` and strictly rejects administrator accounts (`403 Forbidden`) both on backend (`LoginView`) and frontend.
+  * Administrators must sign in exclusively through the dedicated Administrator Portal (`/admin/login`, passing `portal: 'admin'`), which rejects non-admin accounts.
 * **HTTP-Only JWT Cookies:** Access and refresh tokens are stored in HTTP-only cookies (with `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, and `CSRF_COOKIE_SECURE` configurable for HTTPS production in `backend/portal/settings.py`).
 * **Cold-Load 401 Prevention:** `frontend/src/context/AuthContext.tsx` checks `skulify_has_session` before attempting background `/auth/refresh/` so unauthenticated visitors on the landing page never trigger console 401 noise.
 * **Protected Child Linking:** Linking additional pupils to a parent account requires a valid linking PIN / admin verification rather than blindly overwriting existing parent-child relationships.

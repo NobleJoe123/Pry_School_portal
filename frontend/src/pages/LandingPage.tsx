@@ -246,7 +246,7 @@ export default function LandingPage() {
             >
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
                     <Link to="/" className="min-w-0 flex-1 md:flex-none md:max-w-[280px]">
-                        <SkulifyLogo size={34} className="max-w-full" subtitle={tenant.name} />
+                        <SkulifyLogo size={34} className="max-w-full" subtitle="Academic Portal" />
                     </Link>
 
                     <nav className="hidden md:flex items-center gap-6">
@@ -333,7 +333,7 @@ export default function LandingPage() {
                         <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
                             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold animate-fade-up animate-pulse-glow">
                                 <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                                <span>{tenant.platformName} · {tenant.name}</span>
+                                <span>{tenant.platformName}</span>
                             </div>
 
                             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] text-foreground animate-fade-up stagger-1">
@@ -575,7 +575,7 @@ export default function LandingPage() {
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
                         <div className="md:col-span-2 space-y-3">
-                            <SkulifyLogo size={36} subtitle={`${tenant.name} · ${tenant.platformName}`} />
+                            <SkulifyLogo size={36} subtitle="Academic Portal" />
                             <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
                                 {tenant.motto}. Connecting families, teachers, and administrators inside one dependable school portal.
                             </p>

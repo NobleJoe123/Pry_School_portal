@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import {
     MessageSquare, Plus, Clock, CheckCircle, AlertCircle,
     Send, X, ChevronRight, Tag, Search, Loader2, RefreshCw
@@ -36,11 +36,11 @@ const STATUS_CONFIG: Record<TicketStatus, { label: string; color: string; icon: 
     open:        { label: 'Open',        color: 'bg-sky-500/10 text-sky-400 border-sky-500/20',          icon: <AlertCircle size={11} /> },
     in_progress: { label: 'In Progress', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20',    icon: <Clock size={11} /> },
     resolved:    { label: 'Resolved',    color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', icon: <CheckCircle size={11} /> },
-    closed:      { label: 'Closed',      color: 'bg-slate-500/10 text-slate-400 border-slate-500/20',   icon: <X size={11} /> },
+    closed:      { label: 'Closed',      color: 'bg-slate-500/10 text-muted-foreground border-slate-500/20',   icon: <X size={11} /> },
 };
 
 const PRIORITY_CONFIG: Record<TicketPriority, { label: string; color: string }> = {
-    low:    { label: 'Low',    color: 'text-slate-400' },
+    low:    { label: 'Low',    color: 'text-muted-foreground' },
     normal: { label: 'Normal', color: 'text-sky-400' },
     high:   { label: 'High',   color: 'text-amber-400' },
     urgent: { label: 'Urgent', color: 'text-red-400' },
@@ -101,16 +101,16 @@ function NewTicketModal({ onClose, onCreate }: { onClose: () => void; onCreate: 
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
             <div
-                className="relative w-full max-w-lg rounded-3xl border border-white/10 shadow-2xl overflow-hidden"
-                style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#070e1a 100%)' }}
+                className="relative w-full max-w-lg rounded-3xl border border-border shadow-2xl overflow-hidden"
+                data-card-surface="true"
                 onClick={e => e.stopPropagation()}
             >
-                <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-border">
                     <div className="flex items-center gap-2">
                         <MessageSquare size={16} className="text-amber-400" />
-                        <p className="text-white font-bold text-sm">New Support Ticket</p>
+                        <p className="text-foreground font-bold text-sm">New Support Ticket</p>
                     </div>
-                    <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-all">
+                    <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                         <X size={15} />
                     </button>
                 </div>
@@ -120,36 +120,36 @@ function NewTicketModal({ onClose, onCreate }: { onClose: () => void; onCreate: 
                         <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
                     )}
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Subject *</label>
+                        <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase tracking-widest">Subject *</label>
                         <input
                             required value={subject} onChange={e => setSubject(e.target.value)}
                             placeholder="Brief description of your issue"
-                            className="w-full px-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all"
+                            className="w-full px-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 transition-all"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-xs font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Category</label>
+                            <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase tracking-widest">Category</label>
                             <select value={category} onChange={e => setCategory(e.target.value)}
-                                className="w-full px-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-500/50 transition-all">
-                                {CATEGORIES.map(c => <option key={c} value={c} className="bg-slate-900">{c}</option>)}
+                                className="w-full px-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white focus:outline-none focus:border-amber-500/50 transition-all">
+                                {CATEGORIES.map(c => <option key={c} value={c} className="bg-card">{c}</option>)}
                             </select>
                         </div>
                         <div>
-                            <label className="block text-xs font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Priority</label>
+                            <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase tracking-widest">Priority</label>
                             <select value={priority} onChange={e => setPriority(e.target.value as TicketPriority)}
-                                className="w-full px-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-500/50 transition-all">
+                                className="w-full px-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white focus:outline-none focus:border-amber-500/50 transition-all">
                                 {(Object.keys(PRIORITY_CONFIG) as TicketPriority[]).map(p => (
-                                    <option key={p} value={p} className="bg-slate-900">{PRIORITY_CONFIG[p].label}</option>
+                                    <option key={p} value={p} className="bg-card">{PRIORITY_CONFIG[p].label}</option>
                                 ))}
                             </select>
                         </div>
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Message *</label>
+                        <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase tracking-widest">Message *</label>
                         <textarea required rows={5} value={body} onChange={e => setBody(e.target.value)}
                             placeholder="Please describe your issue in detail..."
-                            className="w-full px-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all resize-none"
+                            className="w-full px-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 transition-all resize-none"
                         />
                     </div>
                     <button type="submit" disabled={submitting || !subject.trim() || !body.trim()}
@@ -186,18 +186,18 @@ function TicketDetail({ ticket, onClose, onRefresh }: {
         <div className="fixed inset-0 z-50 flex justify-end" onClick={onClose}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
             <div className="relative w-full max-w-md h-full flex flex-col"
-                style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#070e1a 100%)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}
+                data-card-surface="true"
                 onClick={e => e.stopPropagation()}>
-                <div className="px-5 py-4 border-b border-white/5 flex items-start justify-between gap-3 shrink-0">
+                <div className="px-5 py-4 border-b border-border flex items-start justify-between gap-3 shrink-0">
                     <div className="flex-1 min-w-0">
-                        <p className="text-white font-bold text-sm truncate">{ticket.subject}</p>
+                        <p className="text-foreground font-bold text-sm truncate">{ticket.subject}</p>
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                             <StatusBadge status={ticket.status} />
-                            <span className="flex items-center gap-1 text-[10px] text-slate-500"><Tag size={9} /> {ticket.category}</span>
+                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><Tag size={9} /> {ticket.category}</span>
                             <span className={`text-[10px] font-bold ${PRIORITY_CONFIG[ticket.priority].color}`}>{PRIORITY_CONFIG[ticket.priority].label} Priority</span>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-all shrink-0"><X size={15} /></button>
+                    <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all shrink-0"><X size={15} /></button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
@@ -205,10 +205,10 @@ function TicketDetail({ ticket, onClose, onRefresh }: {
                         const isParent = msg.sender_role === 'parent';
                         return (
                             <div key={msg.id} className={`flex flex-col ${isParent ? 'items-end' : 'items-start'}`}>
-                                <div className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm ${isParent ? 'bg-amber-500 text-slate-950 rounded-br-sm' : 'bg-white/5 border border-white/5 text-white rounded-bl-sm'}`}>
+                                <div className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm ${isParent ? 'bg-amber-500 text-slate-950 rounded-br-sm' : 'bg-muted/50 border border-border text-white rounded-bl-sm'}`}>
                                     {msg.body}
                                 </div>
-                                <p className="text-slate-600 text-[10px] mt-1 px-1">
+                                <p className="text-muted-foreground text-[10px] mt-1 px-1">
                                     {isParent ? 'You' : msg.sender_name} · {new Date(msg.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                                 </p>
                             </div>
@@ -217,11 +217,11 @@ function TicketDetail({ ticket, onClose, onRefresh }: {
                 </div>
 
                 {!closed ? (
-                    <div className="px-5 py-4 border-t border-white/5 flex gap-2 shrink-0">
+                    <div className="px-5 py-4 border-t border-border flex gap-2 shrink-0">
                         <textarea rows={2} value={reply} onChange={e => setReply(e.target.value)}
                             placeholder="Write a reply…"
                             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                            className="flex-1 px-3 py-2 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 resize-none transition-all"
+                            className="flex-1 px-3 py-2 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 resize-none transition-all"
                         />
                         <button onClick={handleSend} disabled={sending || !reply.trim()}
                             className="self-end p-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-slate-950 rounded-xl transition-all shrink-0">
@@ -229,8 +229,8 @@ function TicketDetail({ ticket, onClose, onRefresh }: {
                         </button>
                     </div>
                 ) : (
-                    <div className="px-5 py-4 border-t border-white/5 shrink-0 text-center">
-                        <p className="text-slate-500 text-xs">This ticket has been {ticket.status}. Create a new ticket for further queries.</p>
+                    <div className="px-5 py-4 border-t border-border shrink-0 text-center">
+                        <p className="text-muted-foreground text-xs">This ticket has been {ticket.status}. Create a new ticket for further queries.</p>
                     </div>
                 )}
             </div>
@@ -283,14 +283,14 @@ export default function ParentTickets() {
         <div className="space-y-6 max-w-screen-xl mx-auto">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'DM Serif Display',serif" }}>Support Tickets</h1>
-                    <p className="text-slate-500 text-sm mt-0.5">
+                    <h1 className="text-2xl font-black text-foreground" style={{ fontFamily: "'DM Serif Display',serif" }}>Support Tickets</h1>
+                    <p className="text-muted-foreground text-sm mt-0.5">
                         Contact the school for queries, complaints, or requests
                         {openCount > 0 && <span className="ml-2 px-2 py-0.5 bg-amber-500/10 text-amber-400 text-xs font-bold rounded-lg border border-amber-500/20">{openCount} active</span>}
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <button onClick={fetchTickets} className="p-2.5 rounded-xl bg-white/5 border border-white/5 text-slate-400 hover:text-white hover:bg-white/10 transition-all" title="Refresh">
+                    <button onClick={fetchTickets} className="p-2.5 rounded-xl bg-muted/50 border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-all" title="Refresh">
                         <RefreshCw size={14} />
                     </button>
                     <button onClick={() => setShowNew(true)}
@@ -302,43 +302,43 @@ export default function ParentTickets() {
 
             <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1 max-w-xs">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input type="text" placeholder="Search tickets…" value={search} onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50" />
+                        className="w-full pl-9 pr-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50" />
                 </div>
                 <div className="flex gap-2 flex-wrap">
                     {(['all', 'open', 'in_progress', 'resolved', 'closed'] as const).map(s => (
                         <button key={s} onClick={() => setFilterStatus(s)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${filterStatus === s ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-lg shadow-amber-500/20' : 'bg-white/5 text-slate-400 border-white/5 hover:border-white/10 hover:text-white'}`}>
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${filterStatus === s ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-lg shadow-amber-500/20' : 'bg-muted/50 text-muted-foreground border-border hover:border-border hover:text-foreground'}`}>
                             {s === 'in_progress' ? 'In Progress' : s.charAt(0).toUpperCase() + s.slice(1)}
                         </button>
                     ))}
                 </div>
             </div>
 
-            <div className="rounded-3xl border border-white/[0.06] overflow-hidden" style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#0a1628 100%)' }}>
+            <div className="rounded-3xl border border-border overflow-hidden" data-card-surface="true">
                 {loading ? (
                     <div className="flex items-center justify-center py-20"><Loader2 size={32} className="text-amber-400 animate-spin" /></div>
                 ) : error ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                         <AlertCircle size={36} className="text-red-400 mb-3" />
-                        <p className="text-white font-bold text-sm mb-1">Could Not Load Tickets</p>
-                        <p className="text-slate-500 text-xs mb-4">{error}</p>
+                        <p className="text-foreground font-bold text-sm mb-1">Could Not Load Tickets</p>
+                        <p className="text-muted-foreground text-xs mb-4">{error}</p>
                         <button onClick={fetchTickets} className="px-4 py-2 bg-amber-500 text-slate-950 font-bold text-sm rounded-xl">Retry</button>
                     </div>
                 ) : filtered.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                         <MessageSquare size={40} className="text-slate-700 mb-4" />
-                        <h3 className="text-white font-bold text-base mb-2">No Tickets Found</h3>
-                        <p className="text-slate-500 text-sm max-w-sm">
+                        <h3 className="text-foreground font-bold text-base mb-2">No Tickets Found</h3>
+                        <p className="text-muted-foreground text-sm max-w-sm">
                             {search || filterStatus !== 'all' ? 'Try adjusting your search or filter.' : 'Have a query? Click "New Ticket" to contact the school.'}
                         </p>
                     </div>
                 ) : (
-                    <div className="divide-y divide-white/[0.04]">
+                    <div className="divide-y divide-border">
                         {filtered.map(ticket => (
                             <button key={ticket.id} onClick={() => setSelectedTicket(ticket)}
-                                className="w-full flex items-start gap-4 px-5 py-4 hover:bg-white/[0.02] transition-all text-left">
+                                className="w-full flex items-start gap-4 px-5 py-4 hover:bg-muted/40 transition-all text-left">
                                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0 mt-0.5 relative">
                                     <MessageSquare size={15} className="text-amber-400" />
                                     {ticket.unread_count > 0 && (
@@ -347,17 +347,17 @@ export default function ParentTickets() {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-start justify-between gap-2">
-                                        <p className="text-white font-bold text-sm truncate">{ticket.subject}</p>
+                                        <p className="text-foreground font-bold text-sm truncate">{ticket.subject}</p>
                                         <StatusBadge status={ticket.status} />
                                     </div>
                                     <div className="flex items-center gap-3 mt-1 flex-wrap">
-                                        <span className="text-slate-500 text-xs flex items-center gap-1"><Tag size={9} /> {ticket.category}</span>
+                                        <span className="text-muted-foreground text-xs flex items-center gap-1"><Tag size={9} /> {ticket.category}</span>
                                         <span className={`text-[10px] font-semibold ${PRIORITY_CONFIG[ticket.priority].color}`}>{PRIORITY_CONFIG[ticket.priority].label} Priority</span>
-                                        <span className="text-slate-600 text-[10px]">{ticket.messages.length} message{ticket.messages.length !== 1 ? 's' : ''}</span>
+                                        <span className="text-muted-foreground text-[10px]">{ticket.messages.length} message{ticket.messages.length !== 1 ? 's' : ''}</span>
                                     </div>
-                                    <p className="text-slate-600 text-[10px] mt-1">Updated {new Date(ticket.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                                    <p className="text-muted-foreground text-[10px] mt-1">Updated {new Date(ticket.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                                 </div>
-                                <ChevronRight size={14} className="text-slate-600 mt-1 shrink-0" />
+                                <ChevronRight size={14} className="text-muted-foreground mt-1 shrink-0" />
                             </button>
                         ))}
                     </div>

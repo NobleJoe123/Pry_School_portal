@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import {
     Users, BookOpen, Award, Save, RotateCcw,
     CheckCircle, BarChart2, Star, TrendingUp, HelpCircle, Layers, Calendar, History
@@ -271,8 +271,8 @@ export default function Scores() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">Results & Score Management</h1>
-                    <p className="text-slate-500 text-sm">Record pupil assessments, view performance summary, and manage class sheets.</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">Results & Score Management</h1>
+                    <p className="text-muted-foreground text-sm">Record pupil assessments, view performance summary, and manage class sheets.</p>
                     {isHistorical && (
                         <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold">
                             <History size={13} />
@@ -286,7 +286,7 @@ export default function Scores() {
             </div>
 
             {/* Selection Filters */}
-            <div className="p-4 bg-white/5 border border-white/5 rounded-3xl flex flex-wrap items-center gap-3">
+            <div className="p-4 bg-muted/50 border border-border rounded-3xl flex flex-wrap items-center gap-3">
                 <FilterDropdown
                     icon={<Calendar size={14} />}
                     value={selectedYear?.id || ''}
@@ -329,7 +329,7 @@ export default function Scores() {
                     colorTheme="emerald"
                 />
 
-                <button onClick={() => window.location.reload()} className="ml-auto p-2 text-slate-500 hover:text-white rounded-xl hover:bg-white/5 transition-colors">
+                <button onClick={() => window.location.reload()} className="ml-auto p-2 text-muted-foreground hover:text-foreground rounded-xl hover:bg-muted/50 transition-colors">
                     <RotateCcw size={16} />
                 </button>
             </div>
@@ -342,20 +342,20 @@ export default function Scores() {
                     { label: 'Lowest Score', value: stats.lowest, icon: <TrendingUp size={16} />, color: 'text-rose-400', bg: 'bg-rose-500/10' },
                     { label: 'Pass Rate', value: stats.passRate, icon: <CheckCircle size={16} />, color: 'text-emerald-400', bg: 'bg-emerald-500/10' }
                 ].map(stat => (
-                    <div key={stat.label} className="rounded-2xl border border-white/5 p-4 flex items-center gap-3 bg-white/5">
+                    <div key={stat.label} className="rounded-2xl border border-border p-4 flex items-center gap-3 bg-muted/50">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${stat.bg} ${stat.color}`}>
                             {stat.icon}
                         </div>
                         <div>
-                            <p className="text-white text-base font-black font-mono">{stat.value}</p>
-                            <p className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">{stat.label}</p>
+                            <p className="text-foreground text-base font-black font-mono">{stat.value}</p>
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">{stat.label}</p>
                         </div>
                     </div>
                 ))}
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 p-1 bg-white/5 rounded-2xl border border-white/5 max-w-lg">
+            <div className="flex gap-2 p-1 bg-muted/50 rounded-2xl border border-border max-w-lg">
                 {[
                     { key: 'ca', label: 'Continuous Assessment (40)' },
                     { key: 'exam', label: 'Examination Scores (60)' },
@@ -366,7 +366,7 @@ export default function Scores() {
                         onClick={() => setActiveTab(tab.key as any)}
                         className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all ${activeTab === tab.key
                                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25'
-                                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                             }`}
                     >
                         {tab.label}
@@ -381,33 +381,33 @@ export default function Scores() {
                 </div>
             ) : (
                 <div className="space-y-6">
-                    <div className="bg-white/5 rounded-3xl border border-white/5 overflow-hidden">
+                    <div className="bg-muted/50 rounded-3xl border border-border overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
                                 <thead>
-                                    <tr className="border-b border-white/5 bg-white/[0.02]">
-                                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Student Name</th>
+                                    <tr className="border-b border-border bg-muted/40">
+                                        <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Student Name</th>
 
                                         {activeTab === 'ca' && (
                                             <>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">CA Score (Max: 40)</th>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">CA Remarks</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">CA Score (Max: 40)</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">CA Remarks</th>
                                             </>
                                         )}
 
                                         {activeTab === 'exam' && (
                                             <>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Exam Score (Max: 60)</th>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Exam Remarks</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Exam Score (Max: 60)</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Exam Remarks</th>
                                             </>
                                         )}
 
                                         {activeTab === 'final' && (
                                             <>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">CA (40)</th>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Exam (60)</th>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Total (100)</th>
-                                                <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Grade</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest text-center">CA (40)</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest text-center">Exam (60)</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest text-center">Total (100)</th>
+                                                <th className="px-6 py-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest text-center">Grade</th>
                                             </>
                                         )}
                                     </tr>
@@ -425,15 +425,15 @@ export default function Scores() {
                                         const examInvalid = detail.examScore !== '' && (isNaN(parseFloat(detail.examScore)) || parseFloat(detail.examScore) < 0 || parseFloat(detail.examScore) > 60);
 
                                         return (
-                                            <tr key={student.id} className="border-b border-white/[0.02] hover:bg-white/[0.01] transition-all">
+                                            <tr key={student.id} className="border-b border-border hover:bg-muted/40 transition-all">
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-slate-300 font-black text-[10px]">
+                                                        <div className="w-8 h-8 rounded-full bg-muted/50 flex items-center justify-center text-foreground/85 font-black text-[10px]">
                                                             {student.first_name?.[0] || '?'}{student.last_name?.[0] || ''}
                                                         </div>
                                                         <div>
-                                                            <p className="text-sm font-bold text-white leading-tight">{student.full_name}</p>
-                                                            <p className="text-[10px] text-slate-500 font-mono mt-0.5">{(student as any).student_profile?.admission_number || student.username}</p>
+                                                            <p className="text-sm font-bold text-foreground leading-tight">{student.full_name}</p>
+                                                            <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{(student as any).student_profile?.admission_number || student.username}</p>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -445,7 +445,7 @@ export default function Scores() {
                                                                 type="number" step="0.5" min="0" max="40" placeholder="-"
                                                                 value={detail.caScore}
                                                                 onChange={e => handleScoreValueChange(student.id, 'ca', e.target.value)}
-                                                                className={`w-24 bg-white/5 border rounded-xl px-3 py-2 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-amber-500/20 transition-all ${caInvalid ? 'border-red-500 text-red-400' : 'border-white/10 focus:border-amber-500/50'
+                                                                className={`w-24 bg-muted/50 border rounded-xl px-3 py-2 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-amber-500/20 transition-all ${caInvalid ? 'border-red-500 text-red-400' : 'border-border focus:border-amber-500/50'
                                                                     }`}
                                                             />
                                                         </td>
@@ -454,7 +454,7 @@ export default function Scores() {
                                                                 type="text" placeholder="CA Remarks..."
                                                                 value={detail.caRemarks}
                                                                 onChange={e => handleRemarksValueChange(student.id, 'ca', e.target.value)}
-                                                                className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/30"
+                                                                className="w-full bg-muted/50 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/30"
                                                             />
                                                         </td>
                                                     </>
@@ -467,7 +467,7 @@ export default function Scores() {
                                                                 type="number" step="0.5" min="0" max="60" placeholder="-"
                                                                 value={detail.examScore}
                                                                 onChange={e => handleScoreValueChange(student.id, 'exam', e.target.value)}
-                                                                className={`w-24 bg-white/5 border rounded-xl px-3 py-2 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-amber-500/20 transition-all ${examInvalid ? 'border-red-500 text-red-400' : 'border-white/10 focus:border-amber-500/50'
+                                                                className={`w-24 bg-muted/50 border rounded-xl px-3 py-2 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-amber-500/20 transition-all ${examInvalid ? 'border-red-500 text-red-400' : 'border-border focus:border-amber-500/50'
                                                                     }`}
                                                             />
                                                         </td>
@@ -476,7 +476,7 @@ export default function Scores() {
                                                                 type="text" placeholder="Exam Remarks..."
                                                                 value={detail.examRemarks}
                                                                 onChange={e => handleRemarksValueChange(student.id, 'exam', e.target.value)}
-                                                                className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/30"
+                                                                className="w-full bg-muted/50 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-white/30"
                                                             />
                                                         </td>
                                                     </>
@@ -489,7 +489,7 @@ export default function Scores() {
                                                                 type="number" step="0.5" min="0" max="40"
                                                                 value={detail.caScore}
                                                                 onChange={e => handleScoreValueChange(student.id, 'ca', e.target.value)}
-                                                                className="w-16 bg-white/5 border border-white/5 rounded-xl px-2 py-1 text-center font-mono font-bold text-white focus:outline-none"
+                                                                className="w-16 bg-muted/50 border border-border rounded-xl px-2 py-1 text-center font-mono font-bold text-white focus:outline-none"
                                                             />
                                                         </td>
                                                         <td className="px-6 py-4 text-center">
@@ -497,10 +497,10 @@ export default function Scores() {
                                                                 type="number" step="0.5" min="0" max="60"
                                                                 value={detail.examScore}
                                                                 onChange={e => handleScoreValueChange(student.id, 'exam', e.target.value)}
-                                                                className="w-16 bg-white/5 border border-white/5 rounded-xl px-2 py-1 text-center font-mono font-bold text-white focus:outline-none"
+                                                                className="w-16 bg-muted/50 border border-border rounded-xl px-2 py-1 text-center font-mono font-bold text-white focus:outline-none"
                                                             />
                                                         </td>
-                                                        <td className="px-6 py-4 text-center font-black font-mono text-white text-sm">
+                                                        <td className="px-6 py-4 text-center font-black font-mono text-foreground text-sm">
                                                             {hasData ? totalVal.toFixed(1) : '—'}
                                                         </td>
                                                         <td className="px-6 py-4 text-center">
@@ -516,7 +516,7 @@ export default function Scores() {
 
                                     {students.length === 0 && (
                                         <tr>
-                                            <td colSpan={4} className="text-center py-20 text-slate-500">
+                                            <td colSpan={4} className="text-center py-20 text-muted-foreground">
                                                 <HelpCircle size={36} className="mx-auto mb-3 opacity-30" />
                                                 <p className="text-sm">No pupils found for the selected criteria.</p>
                                             </td>
@@ -528,8 +528,8 @@ export default function Scores() {
                     </div>
 
                     {/* Footer Bulk Save Actions */}
-                    <div className="flex items-center justify-between p-5 bg-white/5 rounded-3xl border border-white/5">
-                        <span className="text-slate-500 text-xs font-bold">{students.length} pupils registered in class</span>
+                    <div className="flex items-center justify-between p-5 bg-muted/50 rounded-3xl border border-border">
+                        <span className="text-muted-foreground text-xs font-bold">{students.length} pupils registered in class</span>
 
                         <div className="flex items-center gap-3">
                             {success && (

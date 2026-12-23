@@ -7,13 +7,17 @@ from rest_framework.permissions import AllowAny
 from django.utils import timezone
 from accounts.permissions import IsAdminOrReadOnly, IsTeacherOrAdminWrite
 from tenants.mixins import TenantScopedViewSetMixin
-from .models import AcademicYear, Term, ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore, ReportCard, SchoolEvent, LessonMaterial, BehaviorNote
+from .models import (
+    AcademicYear, Term, ClassLevel, SchoolClass, Subject,
+    AssessmentType, Assessment, StudentScore, ReportCard,
+    SchoolEvent, LessonMaterial, BehaviorNote, ExamHall, ClassHistoryAccess,
+)
 from .serializers import (
     AcademicYearSerializer, TermSerializer,
     ClassLevelSerializer, SchoolClassSerializer, SubjectSerializer,
     AssessmentTypeSerializer, AssessmentSerializer, StudentScoreSerializer,
     ReportCardSerializer, SchoolEventSerializer, LessonMaterialSerializer,
-    BehaviorNoteSerializer
+    BehaviorNoteSerializer, ExamHallSerializer, ClassHistoryAccessSerializer,
 )
 
 class IsAdminOrReadOnlyAllowAny(BasePermission):
@@ -59,6 +63,8 @@ def bill_enrolled_students_for_term(term, actor=None):
 
         for student in active_students:
             level = student.student_profile.current_class.level
+            if not level:
+                continue
             fee_types = FeeType.objects.filter(level=level)
 
             for ft in fee_types:
@@ -961,3 +967,46 @@ class BehaviorNoteViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(teacher=self.request.user)
+
+
+# ── Exam Halls (Admission Enrolments) ─────────────────────────────────────────
+class ExamHallViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """CRUD for Admission Examination Halls (Admin write, authenticated/public read)."""
+    queryset = ExamHall.objects.all()
+    serializer_class = ExamHallSerializer
+    permission_classes = [IsAdminOrReadOnlyAllowAny]
+
+    @action(detail=True, methods=['post'], url_path='set-default')
+    def set_default(self, request, pk=None):
+        hall = self.get_object()
+        hall.is_default = True
+        hall.is_active = True
+        hall.save()
+        return Response(ExamHallSerializer(hall).data, status=status.HTTP_200_OK)
+
+
+# ── Admin-Only Temporary Historical View & Per-Class Teacher History Grants ───
+class ClassHistoryAccessViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """
+    Admin manages temporary historical view grants per AcademicYear, Term, and optional SchoolClass.
+    Teachers can read active grants for their assigned classes.
+    """
+    queryset = ClassHistoryAccess.objects.select_related('academic_year', 'term', 'school_class', 'enabled_by').all()
+    serializer_class = ClassHistoryAccessSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = self.request.user
+        role = getattr(user, 'role', None)
+        if role == 'admin' or getattr(user, 'is_staff', False):
+            if self.request.query_params.get('active_only') == '1':
+                return qs.filter(is_active=True)
+            return qs
+        if role == 'teacher':
+            return qs.filter(is_active=True, school_class__teacher=user)
+        return qs.none()
+
+    def perform_create(self, serializer):
+        school = getattr(self.request, 'tenant', None) or getattr(self.request.user, 'school', None)
+        serializer.save(enabled_by=self.request.user, school=school)

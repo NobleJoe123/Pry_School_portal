@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react';
+﻿import { Clock } from 'lucide-react';
 
 interface EnrollmentPendingModalProps {
   isOpen: boolean;
@@ -9,7 +9,7 @@ export default function EnrollmentPendingModal({ isOpen, onClose }: EnrollmentPe
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 z-50">
+    <div className="fixed inset-0 bg-background backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 z-50">
       <div className="bg-card text-card-foreground border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
         <div className="px-6 py-4 bg-warning/10 border-b border-border flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center shrink-0">

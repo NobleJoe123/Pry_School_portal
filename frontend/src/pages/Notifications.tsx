@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCircle, MailOpen, RefreshCw, Send, Filter, Calendar, BookOpen, Wallet, GraduationCap, Trash2 } from 'lucide-react';
@@ -58,11 +58,11 @@ function NotificationComposer({ onSent }: { onSent: () => void }) {
     };
 
     return (
-        <form onSubmit={sendNotice} className="rounded-2xl border border-white/5 p-5 space-y-4" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+        <form onSubmit={sendNotice} className="rounded-2xl border border-border p-5 space-y-4" data-card-surface="true">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-white font-bold text-sm">Send Notice</h3>
-                    <p className="text-slate-500 text-xs">Broadcast to a group or pick specific recipients.</p>
+                    <h3 className="text-foreground font-bold text-sm">Send Notice</h3>
+                    <p className="text-muted-foreground text-xs">Broadcast to a group or pick specific recipients.</p>
                 </div>
                 <Send size={18} className="text-sky-400" />
             </div>
@@ -111,23 +111,23 @@ function NotificationComposer({ onSent }: { onSent: () => void }) {
                         colorTheme="amber"
                         fullWidth
                     />
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.02] p-2 space-y-1">
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-border bg-muted/40 p-2 space-y-1">
                         {users.filter((person) => person.role === selectedRole).map((person) => (
-                            <label key={person.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer">
+                            <label key={person.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted/50 cursor-pointer">
                                 <input type="checkbox" checked={selected.includes(person.id)} onChange={() => toggleSelected(person.id)} />
-                                <span className="text-sm text-white">{person.full_name}</span>
-                                <span className="text-[10px] uppercase text-slate-500 ml-auto">{person.role}</span>
+                                <span className="text-sm text-foreground">{person.full_name}</span>
+                                <span className="text-[10px] uppercase text-muted-foreground ml-auto">{person.role}</span>
                             </label>
                         ))}
                         {users.filter((person) => person.role === selectedRole).length === 0 && (
-                            <p className="px-3 py-4 text-center text-xs text-slate-500">No {selectedRole}s found.</p>
+                            <p className="px-3 py-4 text-center text-xs text-muted-foreground">No {selectedRole}s found.</p>
                         )}
                     </div>
                 </div>
             )}
 
-            <input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Title" className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-sky-500/50" />
-            <textarea value={message} onChange={(e) => setMessage(e.target.value)} required rows={4} placeholder="Write the notice..." className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-sky-500/50 resize-none" />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Title" className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-sky-500/50" />
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} required rows={4} placeholder="Write the notice..." className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-sky-500/50 resize-none" />
 
             <button disabled={sending || (audience === 'selected' && selected.length === 0)} className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-slate-950 text-sm font-black transition-all">
                 <Send size={16} />
@@ -203,16 +203,16 @@ export default function Notifications() {
         <div className="space-y-6 max-w-screen-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white font-serif">Notifications</h1>
-                    <p className="text-slate-500 text-sm">{unreadCount} unread notice{unreadCount === 1 ? '' : 's'}</p>
+                    <h1 className="text-2xl font-black text-foreground font-serif">Notifications</h1>
+                    <p className="text-muted-foreground text-sm">{unreadCount} unread notice{unreadCount === 1 ? '' : 's'}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <button onClick={fetchNotifications} className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-colors" title="Refresh">
+                    <button onClick={fetchNotifications} className="p-2 rounded-xl bg-muted/50 border border-border text-muted-foreground hover:text-foreground transition-colors" title="Refresh">
                         <RefreshCw size={17} />
                     </button>
                     {items.length > 0 && (
                         <>
-                            <button onClick={markAllRead} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white text-sm transition-colors">
+                            <button onClick={markAllRead} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-muted/50 border border-border text-foreground/85 hover:text-foreground text-sm transition-colors">
                                 <CheckCircle size={16} />
                                 Mark all read
                             </button>
@@ -227,42 +227,42 @@ export default function Notifications() {
 
             {user?.role === 'admin' && <NotificationComposer onSent={fetchNotifications} />}
 
-            <div className="rounded-2xl border border-white/5 overflow-hidden" style={{ background: 'linear-gradient(135deg, #0b1523 0%, #070e1a 100%)' }}>
+            <div className="rounded-2xl border border-border overflow-hidden" data-card-surface="true">
                 {loading ? (
                     <div className="p-10 flex justify-center">
                         <div className="premium-spinner" />
                     </div>
                 ) : items.length === 0 ? (
                     <div className="p-12 text-center">
-                        <Bell size={34} className="mx-auto text-slate-600 mb-3" />
-                        <p className="text-slate-500 text-sm">No notifications yet.</p>
+                        <Bell size={34} className="mx-auto text-muted-foreground mb-3" />
+                        <p className="text-muted-foreground text-sm">No notifications yet.</p>
                     </div>
                 ) : (
-                    <div className="divide-y divide-white/5">
+                    <div className="divide-y divide-border">
                         {items.map((item) => (
                             <div key={item.id} className={`p-5 flex gap-4 ${item.is_read ? 'bg-transparent' : 'bg-sky-500/[0.04]'}`}>
-                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.is_read ? 'bg-white/5 text-slate-500' : 'bg-sky-500/15 text-sky-400'}`}>
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.is_read ? 'bg-muted/50 text-muted-foreground' : 'bg-sky-500/15 text-sky-400'}`}>
                                     {item.is_read ? <MailOpen size={18} /> : <Bell size={18} />}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-2 mb-1">
-                                        <h3 className="text-white text-sm font-bold">{item.title}</h3>
+                                        <h3 className="text-foreground text-sm font-bold">{item.title}</h3>
                                         <span className="text-[10px] uppercase text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-full">{item.category}</span>
                                     </div>
-                                    <p className="text-slate-400 text-sm leading-6">{item.message}</p>
-                                    <p className="text-slate-600 text-xs mt-3">
+                                    <p className="text-muted-foreground text-sm leading-6">{item.message}</p>
+                                    <p className="text-muted-foreground text-xs mt-3">
                                         From {item.sender_name || 'School'} - {new Date(item.created_at).toLocaleString()}
                                     </p>
                                 </div>
                                 <div className="flex flex-col sm:flex-row items-center gap-2 self-start shrink-0">
                                     {!item.is_read && (
-                                        <button onClick={() => markRead(item.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition-colors">
+                                        <button onClick={() => markRead(item.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-muted/50 text-foreground/85 hover:text-foreground hover:bg-muted transition-colors">
                                             Mark read
                                         </button>
                                     )}
                                     <button
                                         onClick={() => clearNotification(item.id)}
-                                        className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                                        className="p-2 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
                                         title="Delete notification"
                                     >
                                         <Trash2 size={15} />

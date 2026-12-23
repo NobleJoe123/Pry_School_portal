@@ -1,40 +1,49 @@
 /**
- * SessionContext — Provides the active academic year and term selection
- * across the entire portal. All pages/tabs use `useSession()` to scope
- * their API requests to the currently selected session/term, defaulting
- * to the active (current) one. Selecting a past year/term lets admins
- * browse historical records.
+ * SessionContext — Provides the active academic year & term across the entire portal.
+ *
+ * Rules:
+ * - Every user (Admin, Teacher, Parent, Pupil) defaults to the school's active (`is_current=true`)
+ *   Academic Year and Term so records from other years never leak in.
+ * - Temporary Historical Views are strictly Admin-only (activated from Academic Management -> Academic Years)
+ *   and optional per-class historical grants can be enabled by Admin for specific classes' teachers.
  */
-import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { api, endpoints } from '../utils/api';
 import { fetchGradingScale } from '../utils/helpers';
 import type { AcademicYear, Term } from '../types';
 import { useAuth } from './AuthContext';
 
+export interface ClassHistoryGrant {
+    id: string;
+    academic_year: string;
+    academic_year_name: string;
+    term: string | null;
+    term_name: string;
+    school_class: string | null;
+    class_name: string;
+    enabled_by_name: string;
+    is_active: boolean;
+    created_at: string;
+}
+
 interface SessionContextValue {
-    /** All academic years available */
     academicYears: AcademicYear[];
-    /** All terms across all years */
     allTerms: Term[];
-    /** Terms belonging to selectedYear */
     termsForSelectedYear: Term[];
-    /** The currently active (is_current=true) academic year */
     currentYear: AcademicYear | null;
-    /** The currently active (is_current=true) term */
     currentTerm: Term | null;
-    /** The year the user has selected (defaults to currentYear) */
     selectedYear: AcademicYear | null;
-    /** The term the user has selected (defaults to currentTerm) */
     selectedTerm: Term | null;
-    /** True if the user is browsing a non-current year or term */
+    /** True ONLY when an Admin (or granted class teacher) is in a temporary historical view */
     isHistorical: boolean;
-    /** Change selected year and auto-select its first/current term */
+    /** Active Admin-enabled historical grants (all for Admin, assigned-class grants for Teacher) */
+    historyGrants: ClassHistoryGrant[];
+    /** Admin-only: temporarily switch the portal view to a past Year & optional Term */
     setSelectedYear: (year: AcademicYear) => void;
-    /** Change selected term */
     setSelectedTerm: (term: Term) => void;
-    /** Reset to current year/term */
+    activateHistoricalView: (year: AcademicYear, term?: Term | null) => void;
+    /** Exit temporary historical view and return to the live active Year & Term */
     resetToActive: () => void;
-    /** Reload academic year + term lists */
     reload: () => Promise<void>;
     loading: boolean;
 }
@@ -48,118 +57,174 @@ const getList = <T,>(res: any): T[] => {
     return [];
 };
 
+const HIST_YEAR_KEY = 'skulify_admin_hist_year_id';
+const HIST_TERM_KEY = 'skulify_admin_hist_term_id';
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-    const { isAuthenticated, isLoading: authLoading } = useAuth();
+    const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [loading, setLoading] = useState(true);
     const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
     const [allTerms, setAllTerms] = useState<Term[]>([]);
+    const [historyGrants, setHistoryGrants] = useState<ClassHistoryGrant[]>([]);
     const [selectedYear, setSelectedYearState] = useState<AcademicYear | null>(null);
     const [selectedTerm, setSelectedTermState] = useState<Term | null>(null);
 
     const reload = useCallback(async () => {
         setLoading(true);
         try {
-            const [yearsRes, termsRes] = await Promise.all([
+            const requests: Promise<any>[] = [
                 api.get<any>(endpoints.academics.years),
                 api.get<any>(endpoints.academics.terms),
                 fetchGradingScale(),
-            ]);
+            ];
+            if (isAuthenticated && (user?.role === 'admin' || user?.role === 'teacher')) {
+                requests.push(api.get<any>(`${endpoints.academics.historyAccess}?active_only=1`).catch(() => []));
+            }
+
+            const [yearsRes, termsRes, , grantsRes] = await Promise.all(requests);
             const years = getList<AcademicYear>(yearsRes);
             const terms = getList<Term>(termsRes);
+            const grants = getList<ClassHistoryGrant>(grantsRes);
 
-            // Sort newest first
             years.sort((a, b) => b.start_date.localeCompare(a.start_date));
             setAcademicYears(years);
             setAllTerms(terms);
+            setHistoryGrants(grants);
 
-            const savedYearId = localStorage.getItem('portal_selected_year_id');
-            const savedTermId = localStorage.getItem('portal_selected_term_id');
+            const currentYear = years.find((y) => y.is_current) ?? years[0] ?? null;
+            const currentTerm =
+                terms.find((t) => t.is_current && (!currentYear || t.academic_year === currentYear.id)) ??
+                terms.find((t) => t.is_current) ??
+                (currentYear ? terms.find((t) => t.academic_year === currentYear.id) : null) ??
+                null;
 
-            const currentYear = years.find(y => y.is_current) ?? years[0] ?? null;
-            const currentTerm = terms.find(t => t.is_current) ?? null;
+            // Only Admin can restore a temporary historical view from storage
+            if (isAdmin) {
+                const savedYearId = sessionStorage.getItem(HIST_YEAR_KEY);
+                const savedTermId = sessionStorage.getItem(HIST_TERM_KEY);
+                const restoredYear = (savedYearId && years.find((y) => y.id === savedYearId)) || currentYear;
+                const termsForYear = restoredYear ? terms.filter((t) => t.academic_year === restoredYear.id) : terms;
+                const restoredTerm =
+                    (savedTermId && termsForYear.find((t) => t.id === savedTermId)) ||
+                    termsForYear.find((t) => t.is_current) ||
+                    termsForYear[0] ||
+                    currentTerm;
 
-            const restoredYear = (savedYearId && years.find(y => y.id === savedYearId)) || currentYear;
-            const termsForYear = restoredYear ? terms.filter(t => t.academic_year === restoredYear.id) : terms;
-            const restoredTerm = (savedTermId && termsForYear.find(t => t.id === savedTermId)) ||
-                                 termsForYear.find(t => t.is_current) ||
-                                 termsForYear[0] ||
-                                 currentTerm;
-
-            setSelectedYearState(restoredYear);
-            setSelectedTermState(restoredTerm);
+                setSelectedYearState(restoredYear);
+                setSelectedTermState(restoredTerm);
+            } else {
+                // Non-admins always see the school's active Year & Term
+                sessionStorage.removeItem(HIST_YEAR_KEY);
+                sessionStorage.removeItem(HIST_TERM_KEY);
+                setSelectedYearState(currentYear);
+                setSelectedTermState(currentTerm);
+            }
         } catch (err) {
             console.error('SessionContext: failed to load years/terms', err);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [isAuthenticated, isAdmin, user?.role]);
 
     useEffect(() => {
         if (!authLoading) {
-            reload();
+            void reload();
         }
     }, [authLoading, isAuthenticated, reload]);
 
-    const currentYear = academicYears.find(y => y.is_current) ?? academicYears[0] ?? null;
-    const currentTerm = allTerms.find(t => t.is_current) ?? null;
+    const currentYear = academicYears.find((y) => y.is_current) ?? academicYears[0] ?? null;
+    const currentTerm =
+        allTerms.find((t) => t.is_current && (!currentYear || t.academic_year === currentYear.id)) ??
+        allTerms.find((t) => t.is_current) ??
+        null;
 
     const termsForSelectedYear = selectedYear
-        ? allTerms.filter(t => t.academic_year === selectedYear.id)
+        ? allTerms.filter((t) => t.academic_year === selectedYear.id)
         : allTerms;
 
-    const setSelectedYear = (year: AcademicYear) => {
-        setSelectedYearState(year);
-        try { localStorage.setItem('portal_selected_year_id', year.id); } catch {}
-        // Auto-pick the current term of that year, or first term
-        const yearTerms = allTerms.filter(t => t.academic_year === year.id);
-        const active = yearTerms.find(t => t.is_current) ?? yearTerms[0] ?? null;
-        setSelectedTermState(active);
-        if (active) {
-            try { localStorage.setItem('portal_selected_term_id', active.id); } catch {}
-        }
-    };
+    const activateHistoricalView = useCallback(
+        (year: AcademicYear, term?: Term | null) => {
+            if (!isAdmin) return;
+            setSelectedYearState(year);
+            const yearTerms = allTerms.filter((t) => t.academic_year === year.id);
+            const targetTerm = term || yearTerms.find((t) => t.is_current) || yearTerms[0] || null;
+            setSelectedTermState(targetTerm);
+            try {
+                sessionStorage.setItem(HIST_YEAR_KEY, year.id);
+                if (targetTerm) sessionStorage.setItem(HIST_TERM_KEY, targetTerm.id);
+                else sessionStorage.removeItem(HIST_TERM_KEY);
+            } catch {
+                // ignore
+            }
+        },
+        [isAdmin, allTerms]
+    );
 
-    const setSelectedTerm = (term: Term) => {
-        setSelectedTermState(term);
-        try { localStorage.setItem('portal_selected_term_id', term.id); } catch {}
-    };
+    const setSelectedYear = useCallback(
+        (year: AcademicYear) => {
+            activateHistoricalView(year, null);
+        },
+        [activateHistoricalView]
+    );
 
-    const resetToActive = () => {
+    const setSelectedTerm = useCallback(
+        (term: Term) => {
+            if (!isAdmin) return;
+            setSelectedTermState(term);
+            try {
+                sessionStorage.setItem(HIST_TERM_KEY, term.id);
+            } catch {
+                // ignore
+            }
+        },
+        [isAdmin]
+    );
+
+    const resetToActive = useCallback(() => {
         setSelectedYearState(currentYear);
         setSelectedTermState(currentTerm);
         try {
-            if (currentYear) localStorage.setItem('portal_selected_year_id', currentYear.id);
-            if (currentTerm) localStorage.setItem('portal_selected_term_id', currentTerm.id);
-        } catch {}
-    };
+            sessionStorage.removeItem(HIST_YEAR_KEY);
+            sessionStorage.removeItem(HIST_TERM_KEY);
+        } catch {
+            // ignore
+        }
+    }, [currentYear, currentTerm]);
 
-    const isHistorical =
-        (selectedYear !== null && currentYear !== null && selectedYear.id !== currentYear.id) ||
-        (selectedTerm !== null && currentTerm !== null && selectedTerm.id !== currentTerm.id);
+    const isHistorical = Boolean(
+        isAdmin &&
+            ((selectedYear && currentYear && selectedYear.id !== currentYear.id) ||
+                (selectedTerm && currentTerm && selectedTerm.id !== currentTerm.id))
+    );
 
     return (
-        <SessionContext.Provider value={{
-            academicYears,
-            allTerms,
-            termsForSelectedYear,
-            currentYear,
-            currentTerm,
-            selectedYear,
-            selectedTerm,
-            isHistorical,
-            setSelectedYear,
-            setSelectedTerm,
-            resetToActive,
-            reload,
-            loading,
-        }}>
+        <SessionContext.Provider
+            value={{
+                academicYears,
+                allTerms,
+                termsForSelectedYear,
+                currentYear,
+                currentTerm,
+                selectedYear,
+                selectedTerm,
+                isHistorical,
+                historyGrants,
+                setSelectedYear,
+                setSelectedTerm,
+                activateHistoricalView,
+                resetToActive,
+                reload,
+                loading,
+            }}
+        >
             {children}
         </SessionContext.Provider>
     );
 }
 
-export function useSession(): SessionContextValue {
+export function useSession() {
     const ctx = useContext(SessionContext);
-    if (!ctx) throw new Error('useSession must be used inside <SessionProvider>');
+    if (!ctx) throw new Error('useSession must be used inside SessionProvider');
     return ctx;
 }

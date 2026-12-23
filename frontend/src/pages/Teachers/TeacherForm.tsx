@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+﻿import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { Camera, UserCircle } from 'lucide-react';
 import { Field, Input, Select, Textarea, FormSection, SubmitButton } from '../../components/ui/Formfields';
 import { api, endpoints } from '../../utils/api';
@@ -261,7 +261,7 @@ export default function TeacherForm({ teacherId, onSuccess, onCancel }: TeacherF
           accept="image/*"
           className="hidden"
         />
-        <p className="text-slate-500 text-[10px] text-center">
+        <p className="text-muted-foreground text-[10px] text-center">
           Format: JPG, PNG, WEBP. Max size: 3MB.
         </p>
       </div>
@@ -363,7 +363,7 @@ export default function TeacherForm({ teacherId, onSuccess, onCancel }: TeacherF
       </div>
 
       {/* Class teacher toggle */}
-      <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 border border-white/10">
+      <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-muted/50 border border-border">
         <input
           type="checkbox"
           id="is_class_teacher"
@@ -371,7 +371,7 @@ export default function TeacherForm({ teacherId, onSuccess, onCancel }: TeacherF
           onChange={(e) => set('is_class_teacher', e.target.checked)}
           className="w-4 h-4 rounded accent-amber-500"
         />
-        <label htmlFor="is_class_teacher" className="text-slate-300 text-sm cursor-pointer">
+        <label htmlFor="is_class_teacher" className="text-foreground/85 text-sm cursor-pointer">
           This teacher is a <span className="text-amber-400 font-semibold">Class Teacher</span>
         </label>
       </div>
@@ -392,8 +392,8 @@ export default function TeacherForm({ teacherId, onSuccess, onCancel }: TeacherF
 
       <div className="flex gap-3 pt-2">
         <button type="button" onClick={onCancel}
-          className="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-400
-                     border border-white/10 hover:bg-white/5 hover:text-white transition-all">
+          className="flex-1 py-3 rounded-xl text-sm font-semibold text-muted-foreground
+                     border border-border hover:bg-muted/50 hover:text-foreground transition-all">
           Cancel
         </button>
         <div className="flex-1">

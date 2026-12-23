@@ -82,11 +82,11 @@ export default function FilterDropdown({
                     aria-expanded={open}
                     aria-haspopup="listbox"
                     onClick={() => setOpen(v => !v)}
-                    className={`btn-press inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[40px] rounded-xl text-sm sm:text-xs font-semibold
+                    className={`btn-press inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-base sm:text-xs font-semibold
                                text-foreground bg-card border border-border
-                               hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20
+                               hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/40
                                transition-colors duration-150
-                               ${open ? 'border-primary ring-2 ring-primary/20' : ''}
+                               ${open ? 'border-primary ring-2 ring-primary/30' : ''}
                                ${fullWidth ? 'w-full justify-between' : ''}`}
                 >
                     {icon && <span className="text-muted-foreground shrink-0">{icon}</span>}
@@ -102,7 +102,7 @@ export default function FilterDropdown({
                 {open && (
                     <div
                         role="listbox"
-                        className="absolute left-0 z-[100] mt-1.5 min-w-[180px] rounded-xl bg-popover text-popover-foreground border border-border shadow-xl py-1 overflow-hidden animate-fade-down origin-top"
+                        className="absolute start-0 z-[100] mt-1.5 min-w-[180px] rounded-xl bg-popover text-popover-foreground border border-border shadow-xl py-1 overflow-hidden animate-fade-down origin-top"
                         style={fullWidth ? { width: '100%' } : undefined}
                     >
                         <div className="max-h-60 overflow-y-auto">

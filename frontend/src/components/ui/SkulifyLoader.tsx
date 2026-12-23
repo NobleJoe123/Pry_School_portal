@@ -52,7 +52,7 @@ export default function SkulifyLoader({
                         className="rounded-md object-contain"
                     />
                 ) : (
-                    <SkulifyMark size={dims.emblem} />
+                    <SkulifyMark size={dims.emblem} framedInDark={false} />
                 )}
             </span>
         </div>

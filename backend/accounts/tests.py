@@ -97,42 +97,38 @@ class SeedUsersSecurityTests(APITestCase):
             self.assertIn("must NOT be run in production", str(ctx.exception))
 
 
-class CloudinaryStorageTests(APITestCase):
-    def test_resource_type_routing_and_image_upload(self):
-        from unittest.mock import patch
-        from django.core.files.base import ContentFile
+class S3StorageTests(APITestCase):
+    def test_s3_media_storage_config_and_custom_domain_url(self):
         from django.test import override_settings
 
-        fake_creds = {
-            'CLOUD_NAME': 'demo-cloud',
-            'API_KEY': '123456',
-            'API_SECRET': 'secret-key',
-            'SECURE': True,
-        }
-        with override_settings(CLOUDINARY_STORAGE=fake_creds, MEDIA_URL='/media/'):
-            from portal.storage import CloudinaryMediaStorage
+        with override_settings(
+            S3_BUCKET_NAME='skulify-media',
+            S3_ACCESS_KEY_ID='test-access-key',
+            S3_SECRET_ACCESS_KEY='test-secret-key',
+            S3_ENDPOINT_URL='https://example.r2.cloudflarestorage.com',
+            S3_REGION_NAME='auto',
+            S3_CUSTOM_DOMAIN='cdn.skulify.edu.ng',
+            S3_QUERYSTRING_AUTH=False,
+            S3_ADDRESSING_STYLE='path',
+            S3_LOCATION='media',
+        ):
+            from portal.storage import S3MediaStorage
 
-            storage = CloudinaryMediaStorage()
-            self.assertEqual(storage._get_resource_type('profiles/avatar.jpg'), 'image')
-            self.assertEqual(storage._get_resource_type('profiles/avatar.webp'), 'image')
-            # Cloudinary image public_ids returned after upload do not carry an extension
-            self.assertEqual(storage._get_resource_type('media/profiles/avatar_xyz'), 'image')
-            self.assertEqual(storage._get_resource_type('lesson_materials/notes.pdf'), 'raw')
-            self.assertEqual(storage._get_resource_type('parent_documents/cert.docx'), 'raw')
-            self.assertEqual(storage._get_resource_type('clips/intro.mp4'), 'video')
+            storage = S3MediaStorage()
+            self.assertEqual(storage.bucket_name, 'skulify-media')
+            self.assertEqual(storage.region_name, 'auto')
+            self.assertEqual(storage.location, 'media')
+            self.assertFalse(storage.file_overwrite)
+            self.assertIsNone(storage.default_acl)
 
-            with patch('cloudinary.uploader.upload', return_value={'public_id': 'media/profiles/avatar_xyz'}) as mock_upload:
-                saved_name = storage._save('profiles/avatar.jpg', ContentFile(b'fake-image-bytes', name='avatar.jpg'))
-
-            self.assertEqual(saved_name, 'media/profiles/avatar_xyz')
-            mock_upload.assert_called_once()
-            _, kwargs = mock_upload.call_args
-            self.assertEqual(kwargs['resource_type'], 'image')
-            self.assertEqual(kwargs['folder'], 'media/profiles')
-
-            url = storage.url(saved_name)
-            self.assertIn('res.cloudinary.com/demo-cloud/image/upload/', url)
-            self.assertTrue(url.startswith('https://'))
+            self.assertEqual(
+                storage.url('profiles/avatar.jpg'),
+                'https://cdn.skulify.edu.ng/media/profiles/avatar.jpg',
+            )
+            self.assertEqual(
+                storage.url('lesson_materials/notes.pdf'),
+                'https://cdn.skulify.edu.ng/media/lesson_materials/notes.pdf',
+            )
 
 
 class AuthAndLinkingSecurityTests(APITestCase):

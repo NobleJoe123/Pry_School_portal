@@ -259,6 +259,11 @@ export const endpoints = {
         materialSetStatus: (id: string) => `/academics/materials/${id}/set-status/`,
         behaviorNotes: '/academics/behavior-notes/',
         behaviorNoteDetail: (id: string) => `/academics/behavior-notes/${id}/`,
+        examHalls: '/academics/exam-halls/',
+        examHallDetail: (id: string) => `/academics/exam-halls/${id}/`,
+        setExamHallDefault: (id: string) => `/academics/exam-halls/${id}/set-default/`,
+        historyAccess: '/academics/history-access/',
+        historyAccessDetail: (id: string) => `/academics/history-access/${id}/`,
         gradingScale: '/academics/grading-scale/',
     },
 

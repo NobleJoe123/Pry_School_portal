@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+﻿import { useEffect, useState, useCallback } from 'react';
 import {
     GraduationCap, FileText, Download, Eye, AlertCircle,
     TrendingUp, Calendar, BookOpen, X, Printer, Loader2, ChevronRight
@@ -404,28 +404,28 @@ function ReportPreviewModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm print:relative print:p-0 print:bg-white print:backdrop-blur-none">
-            <div className="relative w-full max-w-4xl h-[90vh] bg-slate-950 border border-white/10 rounded-3xl flex flex-col overflow-hidden shadow-2xl print:w-full print:h-auto print:bg-white print:border-none print:rounded-none print:shadow-none">
+            <div className="relative w-full max-w-4xl h-[90vh] bg-background border border-border rounded-3xl flex flex-col overflow-hidden shadow-2xl print:w-full print:h-auto print:bg-white print:border-none print:rounded-none print:shadow-none">
                 {/* Modal Header */}
-                <div className="p-4 border-b border-white/5 flex items-center justify-between bg-slate-900/60 backdrop-blur-sm print:hidden shrink-0">
+                <div className="p-4 border-b border-border flex items-center justify-between bg-card backdrop-blur-sm print:hidden shrink-0">
                     <div>
-                        <h3 className="text-white font-bold text-base">Report Card Preview</h3>
-                        <p className="text-slate-500 text-xs mt-0.5">{childUser?.full_name} · {report.term_name} · {report.academic_year_name}</p>
+                        <h3 className="text-foreground font-bold text-base">Report Card Preview</h3>
+                        <p className="text-muted-foreground text-xs mt-0.5">{childUser?.full_name} · {report.term_name} · {report.academic_year_name}</p>
                     </div>
                     <div className="flex items-center gap-2">
                         <button onClick={() => window.print()} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black rounded-xl transition-all shadow-md">
                             <Printer size={14} /> Print
                         </button>
-                        <button onClick={handleDownloadPDF} className="flex items-center gap-1.5 px-4 py-2 bg-white/5 hover:bg-white/10 text-white border border-white/15 text-xs font-bold rounded-xl transition-all">
+                        <button onClick={handleDownloadPDF} className="flex items-center gap-1.5 px-4 py-2 bg-muted/50 hover:bg-muted text-white border border-border text-xs font-bold rounded-xl transition-all">
                             <Download size={14} /> Download PDF
                         </button>
-                        <button onClick={onClose} className="p-2 text-slate-500 hover:text-white rounded-xl hover:bg-white/5 transition-all">
+                        <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground rounded-xl hover:bg-muted/50 transition-all">
                             <X size={20} />
                         </button>
                     </div>
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-900/40 p-6 flex justify-center print:bg-white print:p-0 print:overflow-visible">
+                <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-card p-6 flex justify-center print:bg-white print:p-0 print:overflow-visible">
                     {loadingScores ? (
                         <div className="flex items-center justify-center h-40">
                             <SkulifyLoader variant="inline" size="md" label="Loading report card..." />
@@ -459,15 +459,15 @@ function ReportCardItem({
 
     return (
         <>
-            <div className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-white/[0.06] hover:border-amber-500/20 transition-all"
-                style={{ background: 'linear-gradient(135deg,#0d1b2a 0%,#0a1628 100%)' }}>
+            <div className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-border hover:border-amber-500/20 transition-all"
+                data-card-surface="true">
                 <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
                         <FileText size={22} />
                     </div>
                     <div>
-                        <p className="text-white font-bold text-sm">{report.term_name}</p>
-                        <p className="text-slate-500 text-xs mt-0.5">Session: {report.academic_year_name}</p>
+                        <p className="text-foreground font-bold text-sm">{report.term_name}</p>
+                        <p className="text-muted-foreground text-xs mt-0.5">Session: {report.academic_year_name}</p>
                         <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold rounded-full">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                             Published
@@ -516,7 +516,7 @@ function ChildReportsPanel({ child }: { child: any }) {
     if (loading) {
         return (
             <div className="space-y-3 p-5">
-                {[1, 2].map(i => <div key={i} className="h-20 bg-white/5 rounded-2xl animate-pulse" />)}
+                {[1, 2].map(i => <div key={i} className="h-20 bg-muted/50 rounded-2xl animate-pulse" />)}
             </div>
         );
     }
@@ -524,11 +524,11 @@ function ChildReportsPanel({ child }: { child: any }) {
     if (reports.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4">
-                    <AlertCircle size={28} className="text-slate-600" />
+                <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mb-4">
+                    <AlertCircle size={28} className="text-muted-foreground" />
                 </div>
-                <p className="text-white font-bold text-sm mb-1">No Published Report Cards</p>
-                <p className="text-slate-500 text-xs max-w-xs">
+                <p className="text-foreground font-bold text-sm mb-1">No Published Report Cards</p>
+                <p className="text-muted-foreground text-xs max-w-xs">
                     {child.user?.first_name}'s report cards have not been published yet. Check back after the end of term.
                 </p>
             </div>
@@ -559,8 +559,8 @@ export default function ParentReports() {
         return (
             <div className="flex flex-col items-center justify-center py-24 text-center">
                 <GraduationCap size={48} className="text-slate-700 mb-4" />
-                <h2 className="text-white font-black text-lg mb-2">No Children Linked</h2>
-                <p className="text-slate-500 text-sm max-w-xs">
+                <h2 className="text-foreground font-black text-lg mb-2">No Children Linked</h2>
+                <p className="text-muted-foreground text-sm max-w-xs">
                     Link your children from the dashboard to view their report cards.
                 </p>
             </div>
@@ -574,14 +574,14 @@ export default function ParentReports() {
             {/* Header */}
             <div className="flex items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'DM Serif Display',serif" }}>
+                    <h1 className="text-2xl font-black text-foreground" style={{ fontFamily: "'DM Serif Display',serif" }}>
                         Report Cards
                     </h1>
-                    <p className="text-slate-500 text-sm mt-0.5">View and download your children's published terminal reports</p>
+                    <p className="text-muted-foreground text-sm mt-0.5">View and download your children's published terminal reports</p>
                 </div>
-                <div className="flex items-center gap-2 p-1 bg-white/[0.03] border border-white/5 rounded-2xl">
+                <div className="flex items-center gap-2 p-1 bg-muted/40 border border-border rounded-2xl">
                     <TrendingUp size={14} className="text-amber-400 ml-2" />
-                    <span className="text-slate-400 text-xs mr-2">{children.length} child{children.length !== 1 ? 'ren' : ''}</span>
+                    <span className="text-muted-foreground text-xs mr-2">{children.length} child{children.length !== 1 ? 'ren' : ''}</span>
                 </div>
             </div>
 
@@ -595,10 +595,10 @@ export default function ParentReports() {
                             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all border ${
                                 activeChild === idx
                                     ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-lg shadow-amber-500/20'
-                                    : 'text-slate-400 border-white/5 hover:text-white hover:bg-white/5'
+                                    : 'text-muted-foreground border-border hover:text-foreground hover:bg-muted/50'
                             }`}
                         >
-                            <div className="w-6 h-6 rounded-lg overflow-hidden flex items-center justify-center text-[10px] font-black bg-white/10">
+                            <div className="w-6 h-6 rounded-lg overflow-hidden flex items-center justify-center text-[10px] font-black bg-muted">
                                 {c.user?.profile_photo_url
                                     ? <img src={c.user.profile_photo_url} alt="" className="w-full h-full object-cover" />
                                     : `${c.user?.first_name?.[0] ?? ''}${c.user?.last_name?.[0] ?? ''}`}
@@ -614,24 +614,24 @@ export default function ParentReports() {
                 <BookOpen size={16} className="text-sky-400 mt-0.5 shrink-0" />
                 <div>
                     <p className="text-sky-300 text-xs font-bold">About Report Cards</p>
-                    <p className="text-slate-500 text-xs mt-0.5">
+                    <p className="text-muted-foreground text-xs mt-0.5">
                         Published report cards can be previewed directly in your browser or downloaded as PDF. Each card shows your child's full academic performance for the term.
                     </p>
                 </div>
             </div>
 
             {/* Report cards panel */}
-            <div className="rounded-3xl border border-white/[0.06] overflow-hidden"
-                style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#0a1628 100%)' }}>
+            <div className="rounded-3xl border border-border overflow-hidden"
+                data-card-surface="true">
                 {/* Panel header */}
-                <div className="px-5 py-3.5 border-b border-white/5 flex items-center justify-between">
+                <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <FileText size={14} className="text-amber-400" />
-                        <span className="text-white text-sm font-bold">
+                        <span className="text-foreground text-sm font-bold">
                             {child?.user?.first_name}'s Report Cards
                         </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                         <Calendar size={11} />
                         <span>All Terms</span>
                         <ChevronRight size={11} />
@@ -642,7 +642,7 @@ export default function ParentReports() {
                     <ChildReportsPanel child={child} />
                 ) : (
                     <div className="p-6 space-y-3">
-                        {[1, 2].map(i => <div key={i} className="h-20 bg-white/5 rounded-2xl animate-pulse" />)}
+                        {[1, 2].map(i => <div key={i} className="h-20 bg-muted/50 rounded-2xl animate-pulse" />)}
                     </div>
                 )}
             </div>

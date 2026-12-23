@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+﻿import { useEffect, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -38,7 +38,7 @@ export default function Modal({
     return (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
             {/* Backdrop */}
-            <div className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm animate-backdrop-in" onClick={onClose} />
+            <div className="fixed inset-0 bg-background backdrop-blur-sm animate-backdrop-in" onClick={onClose} />
 
             {/* Panel (bottom-sheet style on mobile, centered dialog on sm+) */}
             <div

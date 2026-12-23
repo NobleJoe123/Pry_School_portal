@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import {
     MessageSquare, Clock, CheckCircle, AlertCircle, X, Send,
     Tag, Search, Loader2, RefreshCw, ChevronRight, User, Filter,
@@ -42,11 +42,11 @@ const STATUS_CONFIG: Record<TicketStatus, { label: string; color: string; icon: 
     open:        { label: 'Open',        color: 'bg-sky-500/10 text-sky-400 border-sky-500/20',          icon: <AlertCircle size={11} /> },
     in_progress: { label: 'In Progress', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20',    icon: <Clock size={11} /> },
     resolved:    { label: 'Resolved',    color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', icon: <CheckCircle size={11} /> },
-    closed:      { label: 'Closed',      color: 'bg-slate-500/10 text-slate-400 border-slate-500/20',   icon: <X size={11} /> },
+    closed:      { label: 'Closed',      color: 'bg-slate-500/10 text-muted-foreground border-slate-500/20',   icon: <X size={11} /> },
 };
 
 const PRIORITY_CONFIG: Record<TicketPriority, { label: string; color: string }> = {
-    low:    { label: 'Low',    color: 'text-slate-400' },
+    low:    { label: 'Low',    color: 'text-muted-foreground' },
     normal: { label: 'Normal', color: 'text-sky-400' },
     high:   { label: 'High',   color: 'text-amber-400' },
     urgent: { label: 'Urgent', color: 'text-red-400' },
@@ -118,16 +118,16 @@ function NewNoticeModal({ onClose, onSent }: { onClose: () => void; onSent: () =
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
             <div
-                className="relative w-full max-w-lg rounded-3xl border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-                style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#070e1a 100%)' }}
+                className="relative w-full max-w-lg rounded-3xl border border-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                data-card-surface="true"
                 onClick={e => e.stopPropagation()}
             >
-                <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 shrink-0">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
                     <div className="flex items-center gap-2">
                         <Megaphone size={16} className="text-amber-400" />
-                        <p className="text-white font-bold text-sm">Create Announcement / Notice</p>
+                        <p className="text-foreground font-bold text-sm">Create Announcement / Notice</p>
                     </div>
-                    <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-all">
+                    <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                         <X size={15} />
                     </button>
                 </div>
@@ -183,16 +183,16 @@ function NewNoticeModal({ onClose, onSent }: { onClose: () => void; onSent: () =
                             {loadingUsers ? (
                                 <div className="py-6 flex justify-center"><Loader2 size={20} className="animate-spin text-amber-500" /></div>
                             ) : (
-                                <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.02] p-2 space-y-1">
+                                <div className="max-h-44 overflow-y-auto rounded-xl border border-border bg-muted/40 p-2 space-y-1">
                                     {users.filter((person) => person.role === selectedRole).map((person) => (
-                                        <label key={person.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer">
+                                        <label key={person.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted/50 cursor-pointer">
                                             <input type="checkbox" checked={selected.includes(person.id)} onChange={() => toggleSelected(person.id)} />
-                                            <span className="text-sm text-white">{person.full_name}</span>
-                                            <span className="text-[10px] uppercase text-slate-500 ml-auto">{person.role}</span>
+                                            <span className="text-sm text-foreground">{person.full_name}</span>
+                                            <span className="text-[10px] uppercase text-muted-foreground ml-auto">{person.role}</span>
                                         </label>
                                     ))}
                                     {users.filter((person) => person.role === selectedRole).length === 0 && (
-                                        <p className="px-3 py-4 text-center text-xs text-slate-500">No {selectedRole}s found.</p>
+                                        <p className="px-3 py-4 text-center text-xs text-muted-foreground">No {selectedRole}s found.</p>
                                     )}
                                 </div>
                             )}
@@ -200,25 +200,25 @@ function NewNoticeModal({ onClose, onSent }: { onClose: () => void; onSent: () =
                     )}
 
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Title *</label>
+                        <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase tracking-widest">Title *</label>
                         <input
                             required
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder="Annoucement Title"
-                            className="w-full px-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all"
+                            className="w-full px-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 transition-all"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-xs font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Notice Body *</label>
+                        <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase tracking-widest">Notice Body *</label>
                         <textarea
                             required
                             rows={4}
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
                             placeholder="Write the notice details here..."
-                            className="w-full px-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all resize-none"
+                            className="w-full px-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 transition-all resize-none"
                         />
                     </div>
 
@@ -277,40 +277,40 @@ function TicketDetailPanel({ ticket, onClose, onUpdate }: {
         <div className="fixed inset-0 z-50 flex justify-end" onClick={onClose}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
             <div className="relative w-full max-w-lg h-full flex flex-col"
-                style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#070e1a 100%)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}
+                data-card-surface="true"
                 onClick={e => e.stopPropagation()}>
 
                 {/* Header */}
-                <div className="px-5 py-4 border-b border-white/5 flex items-start justify-between gap-3 shrink-0">
+                <div className="px-5 py-4 border-b border-border flex items-start justify-between gap-3 shrink-0">
                     <div className="flex-1 min-w-0">
-                        <p className="text-white font-bold text-sm truncate">{ticket.subject}</p>
-                        <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500">
+                        <p className="text-foreground font-bold text-sm truncate">{ticket.subject}</p>
+                        <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground">
                             <User size={9} /> {ticket.parent_name}
                             <span className="text-slate-700">·</span>
                             <Tag size={9} /> {ticket.category}
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-all shrink-0"><X size={15} /></button>
+                    <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all shrink-0"><X size={15} /></button>
                 </div>
 
                 {/* Controls */}
-                <div className="px-5 py-3 border-b border-white/5 flex gap-3 shrink-0">
+                <div className="px-5 py-3 border-b border-border flex gap-3 shrink-0">
                     <div className="flex-1">
-                        <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-1">Status</label>
+                        <label className="block text-[10px] text-muted-foreground uppercase tracking-widest mb-1">Status</label>
                         <select value={ticket.status} onChange={e => handleStatusChange(e.target.value as TicketStatus)}
                             disabled={updatingStatus}
-                            className="w-full px-3 py-1.5 text-xs bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-amber-500/50 transition-all">
+                            className="w-full px-3 py-1.5 text-xs bg-muted/50 border border-border rounded-lg text-white focus:outline-none focus:border-amber-500/50 transition-all">
                             {(Object.entries(STATUS_CONFIG)).map(([k, v]) => (
-                                <option key={k} value={k} className="bg-slate-900">{v.label}</option>
+                                <option key={k} value={k} className="bg-card">{v.label}</option>
                             ))}
                         </select>
                     </div>
                     <div className="flex-1">
-                        <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-1">Priority</label>
+                        <label className="block text-[10px] text-muted-foreground uppercase tracking-widest mb-1">Priority</label>
                         <select value={ticket.priority} onChange={e => handlePriorityChange(e.target.value as TicketPriority)}
-                            className="w-full px-3 py-1.5 text-xs bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-amber-500/50 transition-all">
+                            className="w-full px-3 py-1.5 text-xs bg-muted/50 border border-border rounded-lg text-white focus:outline-none focus:border-amber-500/50 transition-all">
                             {(Object.entries(PRIORITY_CONFIG)).map(([k, v]) => (
-                                <option key={k} value={k} className="bg-slate-900">{v.label}</option>
+                                <option key={k} value={k} className="bg-card">{v.label}</option>
                             ))}
                         </select>
                     </div>
@@ -322,27 +322,27 @@ function TicketDetailPanel({ ticket, onClose, onUpdate }: {
                         const isParent = msg.sender_role === 'parent';
                         return (
                             <div key={msg.id} className={`flex flex-col ${isParent ? 'items-start' : 'items-end'}`}>
-                                <div className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm ${isParent ? 'bg-white/5 border border-white/5 text-white rounded-bl-sm' : 'bg-amber-500 text-slate-950 rounded-br-sm'}`}>
+                                <div className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm ${isParent ? 'bg-muted/50 border border-border text-white rounded-bl-sm' : 'bg-amber-500 text-slate-950 rounded-br-sm'}`}>
                                     {msg.body}
                                 </div>
-                                <p className="text-slate-600 text-[10px] mt-1 px-1">
+                                <p className="text-muted-foreground text-[10px] mt-1 px-1">
                                     {msg.sender_name} · {new Date(msg.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                                 </p>
                             </div>
                         );
                     })}
                     {ticket.messages.length === 0 && (
-                        <p className="text-center text-slate-600 text-xs py-10">No messages yet.</p>
+                        <p className="text-center text-muted-foreground text-xs py-10">No messages yet.</p>
                     )}
                 </div>
 
                 {/* Reply */}
                 {!closed ? (
-                    <div className="px-5 py-4 border-t border-white/5 flex gap-2 shrink-0">
+                    <div className="px-5 py-4 border-t border-border flex gap-2 shrink-0">
                         <textarea rows={2} value={reply} onChange={e => setReply(e.target.value)}
                             placeholder="Write a response as the school…"
                             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply(); } }}
-                            className="flex-1 px-3 py-2 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 resize-none transition-all"
+                            className="flex-1 px-3 py-2 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50 resize-none transition-all"
                         />
                         <button onClick={handleReply} disabled={sending || !reply.trim()}
                             className="self-end p-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-slate-950 rounded-xl transition-all shrink-0">
@@ -350,8 +350,8 @@ function TicketDetailPanel({ ticket, onClose, onUpdate }: {
                         </button>
                     </div>
                 ) : (
-                    <div className="px-5 py-4 border-t border-white/5 shrink-0 text-center">
-                        <p className="text-slate-500 text-xs">This ticket is {ticket.status}.</p>
+                    <div className="px-5 py-4 border-t border-border shrink-0 text-center">
+                        <p className="text-muted-foreground text-xs">This ticket is {ticket.status}.</p>
                     </div>
                 )}
             </div>
@@ -504,7 +504,7 @@ export default function AdminTickets() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'DM Serif Display',serif" }}>
+                    <h1 className="text-2xl font-black text-foreground" style={{ fontFamily: "'DM Serif Display',serif" }}>
                         Communications & Support
                         {totalUnreadTickets > 0 && (
                             <span className="ml-3 px-2.5 py-1 bg-amber-500 text-slate-950 text-xs font-black rounded-lg">
@@ -512,10 +512,10 @@ export default function AdminTickets() {
                             </span>
                         )}
                     </h1>
-                    <p className="text-slate-500 text-sm mt-0.5">Manage support tickets and broadcast notices to the school portal</p>
+                    <p className="text-muted-foreground text-sm mt-0.5">Manage support tickets and broadcast notices to the school portal</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <button onClick={handleRefresh} className="p-2.5 rounded-xl bg-white/5 border border-white/5 text-slate-400 hover:text-white hover:bg-white/10 transition-all" title="Refresh">
+                    <button onClick={handleRefresh} className="p-2.5 rounded-xl bg-muted/50 border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-all" title="Refresh">
                         <RefreshCw size={14} />
                     </button>
                     {activeTab === 'notices' && notices.length > 0 && (
@@ -531,11 +531,11 @@ export default function AdminTickets() {
             </div>
 
             {/* Tabs */}
-            <div className="flex border-b border-white/5 space-x-6 shrink-0">
+            <div className="flex border-b border-border space-x-6 shrink-0">
                 <button
                     onClick={() => setActiveTab('tickets')}
                     className={`pb-3 text-sm font-bold border-b-2 transition-all ${
-                        activeTab === 'tickets' ? 'border-amber-500 text-white' : 'border-transparent text-slate-400 hover:text-white'
+                        activeTab === 'tickets' ? 'border-amber-500 text-white' : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                 >
                     Support Tickets ({tickets.length})
@@ -543,7 +543,7 @@ export default function AdminTickets() {
                 <button
                     onClick={() => setActiveTab('notices')}
                     className={`pb-3 text-sm font-bold border-b-2 transition-all ${
-                        activeTab === 'notices' ? 'border-amber-500 text-white' : 'border-transparent text-slate-400 hover:text-white'
+                        activeTab === 'notices' ? 'border-amber-500 text-white' : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                 >
                     School Notices & Announcements ({notices.length})
@@ -561,7 +561,7 @@ export default function AdminTickets() {
                     ].map(s => (
                         <div key={s.label} className={`rounded-2xl border px-4 py-3 ${s.bg}`}>
                             <p className={`text-2xl font-black ${s.color}`}>{s.value}</p>
-                            <p className="text-slate-500 text-xs mt-0.5">{s.label}</p>
+                            <p className="text-muted-foreground text-xs mt-0.5">{s.label}</p>
                         </div>
                     ))}
                 </div>
@@ -575,7 +575,7 @@ export default function AdminTickets() {
                     ].map(s => (
                         <div key={s.label} className={`rounded-2xl border px-4 py-3 ${s.bg}`}>
                             <p className={`text-2xl font-black ${s.color}`}>{s.value}</p>
-                            <p className="text-slate-500 text-xs mt-0.5">{s.label}</p>
+                            <p className="text-muted-foreground text-xs mt-0.5">{s.label}</p>
                         </div>
                     ))}
                 </div>
@@ -585,22 +585,22 @@ export default function AdminTickets() {
             {activeTab === 'tickets' ? (
                 <div className="flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1 max-w-xs">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                         <input type="text" placeholder="Search by parent, subject…" value={ticketsSearch} onChange={e => setTicketsSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50" />
+                            className="w-full pl-9 pr-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50" />
                     </div>
                     <div className="flex gap-2 flex-wrap items-center">
-                        <Filter size={12} className="text-slate-600" />
+                        <Filter size={12} className="text-muted-foreground" />
                         {(['all', 'open', 'in_progress', 'resolved', 'closed'] as const).map(s => (
                             <button key={s} onClick={() => setTicketsFilterStatus(s)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${ticketsFilterStatus === s ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-md shadow-amber-500/10' : 'bg-white/5 text-slate-400 border-white/5 hover:border-white/10 hover:text-white'}`}>
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${ticketsFilterStatus === s ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-md shadow-amber-500/10' : 'bg-muted/50 text-muted-foreground border-border hover:border-border hover:text-foreground'}`}>
                                 {s === 'in_progress' ? 'In Progress' : s.charAt(0).toUpperCase() + s.slice(1)}
                             </button>
                         ))}
                         <span className="text-slate-700 text-xs">|</span>
                         {(['all', 'urgent', 'high', 'normal', 'low'] as const).map(p => (
                             <button key={p} onClick={() => setTicketsFilterPriority(p as 'all' | TicketPriority)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${ticketsFilterPriority === p ? 'bg-white/20 text-white border-white/30' : 'bg-white/5 text-slate-400 border-white/5 hover:border-white/10 hover:text-white'}`}>
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${ticketsFilterPriority === p ? 'bg-white/20 text-white border-white/30' : 'bg-muted/50 text-muted-foreground border-border hover:border-border hover:text-foreground'}`}>
                                 {p.charAt(0).toUpperCase() + p.slice(1)}
                             </button>
                         ))}
@@ -609,22 +609,22 @@ export default function AdminTickets() {
             ) : (
                 <div className="flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1 max-w-xs">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                         <input type="text" placeholder="Search notices…" value={noticesSearch} onChange={e => setNoticesSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2.5 text-sm bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50" />
+                            className="w-full pl-9 pr-4 py-2.5 text-sm bg-muted/50 border border-border rounded-xl text-white placeholder:text-muted-foreground focus:outline-none focus:border-amber-500/50" />
                     </div>
                     <div className="flex gap-2 flex-wrap items-center">
-                        <Filter size={12} className="text-slate-600" />
+                        <Filter size={12} className="text-muted-foreground" />
                         {(['all', 'general', 'attendance', 'academics', 'finance', 'enrollment'] as const).map(c => (
                             <button key={c} onClick={() => setNoticesFilterCategory(c)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${noticesFilterCategory === c ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-md shadow-amber-500/10' : 'bg-white/5 text-slate-400 border-white/5 hover:border-white/10 hover:text-white'}`}>
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${noticesFilterCategory === c ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-md shadow-amber-500/10' : 'bg-muted/50 text-muted-foreground border-border hover:border-border hover:text-foreground'}`}>
                                 {c}
                             </button>
                         ))}
                         <span className="text-slate-700 text-xs">|</span>
                         {(['all', 'all_teachers', 'all_parents', 'all_students', 'all_staff', 'selected'] as const).map(aud => (
                             <button key={aud} onClick={() => setNoticesFilterAudience(aud)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${noticesFilterAudience === aud ? 'bg-white/20 text-white border-white/30' : 'bg-white/5 text-slate-400 border-white/5 hover:border-white/10 hover:text-white'}`}>
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all border ${noticesFilterAudience === aud ? 'bg-white/20 text-white border-white/30' : 'bg-muted/50 text-muted-foreground border-border hover:border-border hover:text-foreground'}`}>
                                 {aud.replace('all_', '').replace('selected', 'Specific')}
                             </button>
                         ))}
@@ -633,28 +633,28 @@ export default function AdminTickets() {
             )}
 
             {/* List Containers */}
-            <div className="rounded-3xl border border-white/[0.06] overflow-hidden" style={{ background: 'linear-gradient(180deg,#0d1b2a 0%,#0a1628 100%)' }}>
+            <div className="rounded-3xl border border-border overflow-hidden" data-card-surface="true">
                 {activeTab === 'tickets' ? (
                     ticketsLoading ? (
                         <div className="flex items-center justify-center py-20"><Loader2 size={32} className="text-amber-400 animate-spin" /></div>
                     ) : ticketsError ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                             <AlertCircle size={36} className="text-red-400 mb-3" />
-                            <p className="text-white font-bold text-sm mb-1">Could Not Load Tickets</p>
-                            <p className="text-slate-500 text-xs mb-4">{ticketsError}</p>
+                            <p className="text-foreground font-bold text-sm mb-1">Could Not Load Tickets</p>
+                            <p className="text-muted-foreground text-xs mb-4">{ticketsError}</p>
                             <button onClick={fetchTickets} className="px-4 py-2 bg-amber-500 text-slate-950 font-bold text-sm rounded-xl">Retry</button>
                         </div>
                     ) : filteredTickets.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                             <MessageSquare size={40} className="text-slate-700 mb-4" />
-                            <h3 className="text-white font-bold text-base mb-2">No Tickets Found</h3>
-                            <p className="text-slate-500 text-sm">{ticketsSearch || ticketsFilterStatus !== 'all' ? 'Try adjusting your filters.' : 'No support tickets from parents yet.'}</p>
+                            <h3 className="text-foreground font-bold text-base mb-2">No Tickets Found</h3>
+                            <p className="text-muted-foreground text-sm">{ticketsSearch || ticketsFilterStatus !== 'all' ? 'Try adjusting your filters.' : 'No support tickets from parents yet.'}</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-white/[0.04]">
+                        <div className="divide-y divide-border">
                             {filteredTickets.map(ticket => (
                                 <button key={ticket.id} onClick={() => setSelectedTicket(ticket)}
-                                    className="w-full flex items-start gap-4 px-5 py-4 hover:bg-white/[0.02] transition-all text-left">
+                                    className="w-full flex items-start gap-4 px-5 py-4 hover:bg-muted/40 transition-all text-left">
                                     <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0 mt-0.5 relative">
                                         <MessageSquare size={15} className="text-amber-400" />
                                         {ticket.unread_count > 0 && (
@@ -664,19 +664,19 @@ export default function AdminTickets() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                                <p className="text-white font-bold text-sm truncate">{ticket.subject}</p>
-                                                <p className="text-slate-500 text-xs mt-0.5 flex items-center gap-1"><User size={9} /> {ticket.parent_name}</p>
+                                                <p className="text-foreground font-bold text-sm truncate">{ticket.subject}</p>
+                                                <p className="text-muted-foreground text-xs mt-0.5 flex items-center gap-1"><User size={9} /> {ticket.parent_name}</p>
                                             </div>
                                             <StatusBadge status={ticket.status} />
                                         </div>
                                         <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                                            <span className="text-slate-500 text-xs flex items-center gap-1"><Tag size={9} /> {ticket.category}</span>
+                                            <span className="text-muted-foreground text-xs flex items-center gap-1"><Tag size={9} /> {ticket.category}</span>
                                             <span className={`text-[10px] font-bold ${PRIORITY_CONFIG[ticket.priority].color}`}>{PRIORITY_CONFIG[ticket.priority].label} Priority</span>
-                                            <span className="text-slate-600 text-[10px]">{ticket.messages.length} message{ticket.messages.length !== 1 ? 's' : ''}</span>
-                                            <span className="text-slate-600 text-[10px]">Updated {new Date(ticket.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                                            <span className="text-muted-foreground text-[10px]">{ticket.messages.length} message{ticket.messages.length !== 1 ? 's' : ''}</span>
+                                            <span className="text-muted-foreground text-[10px]">Updated {new Date(ticket.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                                         </div>
                                     </div>
-                                    <ChevronRight size={14} className="text-slate-600 mt-1 shrink-0" />
+                                    <ChevronRight size={14} className="text-muted-foreground mt-1 shrink-0" />
                                 </button>
                             ))}
                         </div>
@@ -687,44 +687,44 @@ export default function AdminTickets() {
                     ) : noticesError ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                             <AlertCircle size={36} className="text-red-400 mb-3" />
-                            <p className="text-white font-bold text-sm mb-1">Could Not Load Notices</p>
-                            <p className="text-slate-500 text-xs mb-4">{noticesError}</p>
+                            <p className="text-foreground font-bold text-sm mb-1">Could Not Load Notices</p>
+                            <p className="text-muted-foreground text-xs mb-4">{noticesError}</p>
                             <button onClick={fetchNotices} className="px-4 py-2 bg-amber-500 text-slate-950 font-bold text-sm rounded-xl">Retry</button>
                         </div>
                     ) : filteredNotices.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                             <Megaphone size={40} className="text-slate-700 mb-4" />
-                            <h3 className="text-white font-bold text-base mb-2">No Notices Found</h3>
-                            <p className="text-slate-500 text-sm">{noticesSearch || noticesFilterCategory !== 'all' ? 'Try adjusting your search criteria.' : 'Create your first announcement notice above.'}</p>
+                            <h3 className="text-foreground font-bold text-base mb-2">No Notices Found</h3>
+                            <p className="text-muted-foreground text-sm">{noticesSearch || noticesFilterCategory !== 'all' ? 'Try adjusting your search criteria.' : 'Create your first announcement notice above.'}</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-white/[0.04]">
+                        <div className="divide-y divide-border">
                             {filteredNotices.map(item => (
                                 <div key={item.id} className={`flex items-start gap-4 px-5 py-4 transition-all text-left ${item.is_read ? '' : 'bg-sky-500/[0.03]'}`}>
-                                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${item.is_read ? 'bg-white/5 text-slate-500' : 'bg-sky-500/15 text-sky-400'}`}>
+                                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${item.is_read ? 'bg-muted/50 text-muted-foreground' : 'bg-sky-500/15 text-sky-400'}`}>
                                         {item.is_read ? <MailOpen size={15} /> : <Bell size={15} />}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                                <p className="text-white font-bold text-sm">{item.title}</p>
-                                                <p className="text-slate-400 text-xs mt-1 leading-relaxed whitespace-pre-wrap">{item.message}</p>
+                                                <p className="text-foreground font-bold text-sm">{item.title}</p>
+                                                <p className="text-muted-foreground text-xs mt-1 leading-relaxed whitespace-pre-wrap">{item.message}</p>
                                             </div>
                                             <div className="flex items-center gap-2 shrink-0">
                                                 {!item.is_read && (
-                                                    <button onClick={() => markNoticeRead(item.id)} className="px-2.5 py-1 rounded bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 text-[10px] font-bold transition-all">
+                                                    <button onClick={() => markNoticeRead(item.id)} className="px-2.5 py-1 rounded bg-muted/50 text-foreground/85 hover:text-foreground hover:bg-muted text-[10px] font-bold transition-all">
                                                         Mark read
                                                     </button>
                                                 )}
-                                                <button onClick={() => clearNotice(item.id)} className="p-1.5 rounded text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors animate-all" title="Delete notice">
+                                                <button onClick={() => clearNotice(item.id)} className="p-1.5 rounded text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors animate-all" title="Delete notice">
                                                     <Trash2 size={13} />
                                                 </button>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-3 mt-2 flex-wrap">
-                                            <span className="text-slate-500 text-xs flex items-center gap-1"><Tag size={9} /> {item.category}</span>
-                                            <span className="text-slate-500 text-xs uppercase tracking-wider font-bold bg-white/5 px-2 py-0.5 rounded-lg border border-white/5">{item.audience.replace('all_', ' ').replace('selected', 'Specific Recipient')}</span>
-                                            <span className="text-slate-600 text-[10px]">From {item.sender_name || 'School'} · {new Date(item.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                                            <span className="text-muted-foreground text-xs flex items-center gap-1"><Tag size={9} /> {item.category}</span>
+                                            <span className="text-muted-foreground text-xs uppercase tracking-wider font-bold bg-muted/50 px-2 py-0.5 rounded-lg border border-border">{item.audience.replace('all_', ' ').replace('selected', 'Specific Recipient')}</span>
+                                            <span className="text-muted-foreground text-[10px]">From {item.sender_name || 'School'} · {new Date(item.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                                         </div>
                                     </div>
                                 </div>

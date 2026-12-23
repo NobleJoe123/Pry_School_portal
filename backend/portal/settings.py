@@ -58,6 +58,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'accounts.middleware.ActiveUserMiddleware',
     'tenants.middleware.TenantMiddleware',
+    'tenants.middleware.AuditLogMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -153,44 +154,46 @@ CSRF_TRUSTED_ORIGINS = [
 
 
 
-# Media files & optional Cloudinary storage
+# Media files & optional S3-compatible object storage
+# (Cloudflare R2, Backblaze B2, Supabase Storage, AWS S3, or MinIO)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-CLOUDINARY_CLOUD_NAME = config('CLOUDINARY_CLOUD_NAME', default='').strip()
-CLOUDINARY_API_KEY = config('CLOUDINARY_API_KEY', default='').strip()
-CLOUDINARY_API_SECRET = config('CLOUDINARY_API_SECRET', default='').strip()
-USE_CLOUDINARY = bool(
-    CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET
-)
+S3_BUCKET_NAME = config('S3_BUCKET_NAME', default='').strip()
+S3_ACCESS_KEY_ID = config('S3_ACCESS_KEY_ID', default='').strip()
+S3_SECRET_ACCESS_KEY = config('S3_SECRET_ACCESS_KEY', default='').strip()
+S3_ENDPOINT_URL = config('S3_ENDPOINT_URL', default='').strip()
+S3_REGION_NAME = config('S3_REGION_NAME', default='auto').strip()
+S3_CUSTOM_DOMAIN = config('S3_CUSTOM_DOMAIN', default='').strip()
+S3_QUERYSTRING_AUTH = config('S3_QUERYSTRING_AUTH', default=False, cast=bool)
+S3_ADDRESSING_STYLE = config('S3_ADDRESSING_STYLE', default='path').strip()
+S3_LOCATION = config('S3_LOCATION', default='media').strip()
 
-CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': CLOUDINARY_CLOUD_NAME,
-    'API_KEY': CLOUDINARY_API_KEY,
-    'API_SECRET': CLOUDINARY_API_SECRET,
-    'SECURE': True,
-}
+USE_S3_STORAGE = bool(S3_BUCKET_NAME and S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY)
 
-if USE_CLOUDINARY:
-    INSTALLED_APPS += [
-        'cloudinary_storage',
-        'cloudinary',
-    ]
-    import cloudinary
-    cloudinary.config(
-        cloud_name=CLOUDINARY_CLOUD_NAME,
-        api_key=CLOUDINARY_API_KEY,
-        api_secret=CLOUDINARY_API_SECRET,
-        secure=True,
-    )
+if USE_S3_STORAGE:
+    INSTALLED_APPS += ['storages']
+    AWS_STORAGE_BUCKET_NAME = S3_BUCKET_NAME
+    AWS_ACCESS_KEY_ID = S3_ACCESS_KEY_ID
+    AWS_SECRET_ACCESS_KEY = S3_SECRET_ACCESS_KEY
+    AWS_S3_ENDPOINT_URL = S3_ENDPOINT_URL or None
+    AWS_S3_REGION_NAME = S3_REGION_NAME
+    AWS_S3_CUSTOM_DOMAIN = S3_CUSTOM_DOMAIN or None
+    AWS_QUERYSTRING_AUTH = S3_QUERYSTRING_AUTH
+    AWS_S3_ADDRESSING_STYLE = S3_ADDRESSING_STYLE
+    AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_DEFAULT_ACL = None
+    AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'max-age=86400'}
     STORAGES = {
         'default': {
-            'BACKEND': 'portal.storage.CloudinaryMediaStorage',
+            'BACKEND': 'portal.storage.S3MediaStorage',
         },
         'staticfiles': {
             'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
         },
     }
+    if S3_CUSTOM_DOMAIN:
+        MEDIA_URL = f'https://{S3_CUSTOM_DOMAIN}/{S3_LOCATION}/'
 else:
     STORAGES = {
         'default': {

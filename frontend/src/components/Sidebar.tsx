@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+﻿import { NavLink, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import {
     LayoutDashboard, Users, GraduationCap, UserCheck, BookOpen,
@@ -218,7 +218,7 @@ export default function Sidebar({ collapsed, onToggle, onLinkClick }: SidebarPro
             {!collapsed && user && (
                 <div className="px-3 pb-3 pt-2 border-t border-border">
                     <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-muted/60">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-foreground text-xs font-bold shrink-0">
                             {user.first_name?.[0] || '?'}
                             {user.last_name?.[0] || ''}
                         </div>

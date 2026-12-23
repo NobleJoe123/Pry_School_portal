@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     GraduationCap, CreditCard, Bell, CalendarDays,
@@ -21,7 +21,7 @@ function ChildAvatar({ child, size = 'w-10 h-10' }: { child: any; size?: string 
     const photoUrl = user.profile_photo_url;
 
     return (
-        <div className={`${size} rounded-xl bg-slate-800 border border-white/10 overflow-hidden flex items-center justify-center text-white font-bold text-sm shrink-0`}>
+        <div className={`${size} rounded-xl bg-muted border border-border overflow-hidden flex items-center justify-center text-white font-bold text-sm shrink-0`}>
             {photoUrl && !failed ? (
                 <img
                     src={photoUrl}
