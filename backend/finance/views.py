@@ -2,18 +2,20 @@ import hashlib
 import hmac
 import json
 import logging
+import uuid
 from decimal import Decimal
+from urllib.parse import urlparse
 import requests
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Sum, Q, Count
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
-from tenants.mixins import TenantScopedViewSetMixin
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from tenants.mixins import TenantScopedViewSetMixin, scope_qs_by_tenant
 
 from .models import FeeType, StudentFee, PaymentRecord, Payroll, PayrollAuditLog
 from .serializers import (
@@ -23,28 +25,60 @@ from .serializers import (
 
 logger = logging.getLogger(__name__)
 
-FINANCE_MANAGER_ROLES = {'admin', 'finance_officer'}
-FINANCE_READONLY_ROLES = {'school_proprietor'}
+def _has_perm(user, perm_code):
+    if not (user and getattr(user, 'is_authenticated', False)):
+        return False
+    if getattr(user, 'is_platform_admin', False) or getattr(user, 'is_superuser', False):
+        return True
+    if hasattr(user, 'has_school_permission'):
+        return user.has_school_permission(perm_code)
+    return getattr(user, 'role', None) == 'admin' or getattr(user, 'is_staff', False)
 
 
 def can_manage_finance(user):
-    return getattr(user, 'role', None) in FINANCE_MANAGER_ROLES or getattr(user, 'is_superuser', False)
+    return _has_perm(user, 'finance.manage')
+
+
+def can_confirm_payment(user):
+    return _has_perm(user, 'finance.confirm_payment')
 
 
 def can_view_finance(user):
-    return can_manage_finance(user) or getattr(user, 'role', None) in FINANCE_READONLY_ROLES
-
-
-PAYROLL_MANAGER_ROLES = FINANCE_MANAGER_ROLES
-PAYROLL_READONLY_ROLES = FINANCE_READONLY_ROLES
+    return can_manage_finance(user) or _has_perm(user, 'finance.view')
 
 
 def can_manage_payroll(user):
-    return can_manage_finance(user)
+    return _has_perm(user, 'payroll.manage')
 
 
 def can_view_payroll_analytics(user):
-    return can_view_finance(user)
+    return can_manage_payroll(user)
+
+
+def _get_paystack_secret_key(school=None):
+    if school is not None:
+        school_settings = getattr(school, 'settings', None)
+        tenant_key = getattr(school_settings, 'paystack_secret_key', '') if school_settings else ''
+        if tenant_key:
+            return tenant_key.strip()
+    return (getattr(settings, 'PAYSTACK_SECRET_KEY', '') or '').strip()
+
+
+def _is_safe_callback_url(callback_url, request):
+    if not callback_url:
+        return False
+    parsed = urlparse(callback_url)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        return False
+    allowed_hosts = {request.get_host().split(':')[0].lower()}
+    frontend_host = urlparse(getattr(settings, 'FRONTEND_URL', '')).netloc.split(':')[0].lower()
+    if frontend_host:
+        allowed_hosts.add(frontend_host)
+    for origin in getattr(settings, 'CORS_ALLOWED_ORIGINS', []):
+        h = urlparse(origin).netloc.split(':')[0].lower()
+        if h:
+            allowed_hosts.add(h)
+    return parsed.netloc.split(':')[0].lower() in allowed_hosts
 
 
 def log_payroll_action(payroll, user, action, previous_value=None, updated_value=None):
@@ -102,6 +136,8 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(student=user)
         elif user.role == 'parent':
             queryset = queryset.filter(student__student_profile__parent=user)
+        elif not (can_view_finance(user) or can_manage_finance(user)):
+            return queryset.none()
 
         # Filters
         term_id = self.request.query_params.get('term')
@@ -133,7 +169,11 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if not can_manage_finance(self.request.user):
             raise PermissionDenied("Only finance managers and administrators can assign fees.")
-        serializer.save()
+        school = self.get_active_school()
+        if school:
+            serializer.save(school=school)
+        else:
+            serializer.save()
 
     def perform_update(self, serializer):
         if not can_manage_finance(self.request.user):
@@ -229,21 +269,28 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def bulk_assign(self, request):
-        """Bulk assign fee types to all students in a class or term (Finance Staff only)."""
+        """Bulk assign fee types to students in the active school only (Finance Staff only)."""
         if not can_manage_finance(request.user):
             return Response({'error': 'Unauthorized. Only finance managers and administrators can assign fees.'}, status=status.HTTP_403_FORBIDDEN)
 
         fee_type_id = request.data.get('fee_type')
         term_id = request.data.get('term')
         student_ids = request.data.get('student_ids', [])
+        school = self.get_active_school()
 
         if not fee_type_id or not term_id:
             return Response({'error': 'fee_type and term are required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            fee_type = FeeType.objects.get(id=fee_type_id)
-        except FeeType.DoesNotExist:
+        ft_qs = scope_qs_by_tenant(FeeType.objects.filter(id=fee_type_id), request, school, 'school')
+        fee_type = ft_qs.first()
+        if not fee_type:
             return Response({'error': 'Fee type not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        from academics.models import Term
+        term_qs = scope_qs_by_tenant(Term.objects.filter(id=term_id), request, school, 'academic_year__school')
+        term = term_qs.first()
+        if not term:
+            return Response({'error': 'Term not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
 
         from accounts.models import User
         if student_ids:
@@ -253,6 +300,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 role='student',
                 student_profile__current_class__level=fee_type.level
             )
+        students = scope_qs_by_tenant(students, request, school, 'school')
 
         created_count = 0
         notifications = []
@@ -266,8 +314,8 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 sf, created = StudentFee.objects.get_or_create(
                     student=student,
                     fee_type=fee_type,
-                    term_id=term_id,
-                    defaults={'status': 'outstanding', 'amount_paid': Decimal('0.00')}
+                    term=term,
+                    defaults={'school': fee_type.school, 'status': 'outstanding', 'amount_paid': Decimal('0.00')}
                 )
                 if created:
                     created_count += 1
@@ -275,6 +323,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                         msg = f"A new fee of ₦{fee_type.amount:,.2f} for {fee_type.name} has been assigned for this term."
                         notifications.append(
                             Notification(
+                                school=fee_type.school,
                                 sender=request.user,
                                 recipient=student,
                                 title=f"New Fee: {fee_type.name}",
@@ -288,6 +337,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                             parent_msg = f"A new fee of ₦{fee_type.amount:,.2f} for {fee_type.name} has been assigned to your child, {student.full_name}."
                             notifications.append(
                                 Notification(
+                                    school=fee_type.school,
                                     sender=request.user,
                                     recipient=parent,
                                     title=f"Tuition Invoice: {student.first_name}",
@@ -306,7 +356,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='bill-student')
     def bill_student(self, request):
         """
-        Directly bill a specific student/ward or all wards of a parent.
+        Directly bill a specific student/ward or all wards of a parent in the active school.
         Finance Managers & Admins only.
         """
         if not can_manage_finance(request.user):
@@ -319,30 +369,33 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         term_id = request.data.get('term')
         student_id = request.data.get('student')
         parent_id = request.data.get('parent')
+        school = self.get_active_school()
 
         if not fee_type_id:
             return Response({'error': 'Fee type is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            fee_type = FeeType.objects.get(pk=fee_type_id)
-        except FeeType.DoesNotExist:
+        ft_qs = scope_qs_by_tenant(FeeType.objects.filter(pk=fee_type_id), request, school, 'school')
+        fee_type = ft_qs.first()
+        if not fee_type:
             return Response({'error': 'Fee type not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         if not term_id:
-            current_term = Term.objects.filter(is_current=True).first()
+            t_qs = scope_qs_by_tenant(Term.objects.filter(is_current=True), request, school, 'academic_year__school')
+            current_term = t_qs.first()
             if not current_term:
                 return Response({'error': 'No active term found.'}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            try:
-                current_term = Term.objects.get(pk=term_id)
-            except Term.DoesNotExist:
+            t_qs = scope_qs_by_tenant(Term.objects.filter(pk=term_id), request, school, 'academic_year__school')
+            current_term = t_qs.first()
+            if not current_term:
                 return Response({'error': 'Term not found.'}, status=status.HTTP_404_NOT_FOUND)
 
+        target_qs = scope_qs_by_tenant(User.objects.filter(role='student'), request, school, 'school')
         target_students = []
         if student_id:
-            target_students = list(User.objects.filter(pk=student_id, role='student'))
+            target_students = list(target_qs.filter(pk=student_id))
         elif parent_id:
-            target_students = list(User.objects.filter(student_profile__parent_id=parent_id, role='student'))
+            target_students = list(target_qs.filter(student_profile__parent_id=parent_id))
 
         if not target_students:
             return Response({'error': 'No student found to bill.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -356,7 +409,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                     student=s,
                     fee_type=fee_type,
                     term=current_term,
-                    defaults={'status': 'outstanding', 'amount_paid': Decimal('0.00')}
+                    defaults={'school': fee_type.school, 'status': 'outstanding', 'amount_paid': Decimal('0.00')}
                 )
                 if created:
                     billed_count += 1
@@ -364,6 +417,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                     if parent:
                         notifications.append(
                             Notification(
+                                school=fee_type.school,
                                 sender=request.user,
                                 recipient=parent,
                                 title=f"Tuition Invoice: {s.first_name}",
@@ -374,6 +428,7 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                         )
                     notifications.append(
                         Notification(
+                            school=fee_type.school,
                             sender=request.user,
                             recipient=s,
                             title=f"New Fee: {fee_type.name}",
@@ -424,10 +479,13 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
         from accounts.models import User as UserModel
         from academics.models import Term
+        school = self.get_active_school()
 
-        students = UserModel.objects.filter(
-            role='student', is_active=True
-        ).select_related('student_profile__current_class', 'student_profile__parent')
+        students = scope_qs_by_tenant(
+            UserModel.objects.filter(role='student', is_active=True)
+            .select_related('student_profile__current_class', 'student_profile__parent'),
+            request, school, 'school'
+        )
 
         # Filters
         class_id = request.query_params.get('class')
@@ -450,12 +508,14 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         elif academic_year_id:
             term_filter = {'term__academic_year_id': academic_year_id}
         else:
-            current_term = Term.objects.filter(is_current=True).first()
+            t_qs = scope_qs_by_tenant(Term.objects.filter(is_current=True), request, school, 'academic_year__school')
+            current_term = t_qs.first()
             term_filter = {'term': current_term} if current_term else {}
 
         # Bulk-fetch all relevant StudentFee rows to avoid N+1
-        from django.db.models import Prefetch
-        fee_qs = StudentFee.objects.filter(**term_filter) if term_filter else StudentFee.objects.none()
+        fee_qs = scope_qs_by_tenant(
+            StudentFee.objects.filter(**term_filter), request, school, 'school'
+        ) if term_filter else StudentFee.objects.none()
         fee_map: dict = {}  # student_id -> list[StudentFee]
         for sf in fee_qs.select_related('fee_type'):
             fee_map.setdefault(str(sf.student_id), []).append(sf)
@@ -523,17 +583,18 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         # always runs and returns 403 — not 404 — for unauthorized callers.
         try:
             student_fee = StudentFee.objects.select_related(
-                'student__student_profile__parent', 'fee_type'
+                'school__settings', 'student__student_profile__parent', 'fee_type'
             ).get(pk=pk)
         except StudentFee.DoesNotExist:
             return Response({'error': 'Fee not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         # Authorization: explicit allow-list — only the fee's own student, their linked
-        # parent, or a finance-management role may initiate online payment.
+        # parent, or a same-school finance manager may initiate online payment.
         user = request.user
+        active_school = self.get_active_school()
         if can_manage_finance(user):
-            # Finance staff can initialize on behalf of any student — allowed.
-            pass
+            if active_school and student_fee.school_id != active_school.id:
+                return Response({'error': 'Unauthorized.'}, status=status.HTTP_403_FORBIDDEN)
         elif user.role == 'student':
             if student_fee.student_id != user.id:
                 return Response({'error': 'Unauthorized.'}, status=status.HTTP_403_FORBIDDEN)
@@ -564,22 +625,27 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             if amount > student_fee.balance:
                 return Response({'error': f'Amount exceeds outstanding balance of ₦{student_fee.balance:,.2f}.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        email = getattr(request.user, 'email', None) or getattr(student_fee.student, 'email', None) or 'billing@anyiprimaryschool.ng'
+        email = getattr(request.user, 'email', None) or getattr(student_fee.student, 'email', None) or 'billing@skulify.edu'
 
-        paystack_key = getattr(settings, 'PAYSTACK_SECRET_KEY', '')
+        paystack_key = _get_paystack_secret_key(student_fee.school)
         if not paystack_key:
             return Response(
                 {'error': 'Paystack payment gateway is not configured on the portal. Please contact the school administration or pay via bank transfer.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        ref = f"PSTK-{student_fee.id}-{int(timezone.now().timestamp())}"
+        # UUID suffix prevents 1-second timestamp reference collisions
+        ref = f"PSTK-{student_fee.id}-{uuid.uuid4().hex[:12].upper()}"
         headers = {
             'Authorization': f'Bearer {paystack_key}',
             'Content-Type': 'application/json',
         }
-        
-        callback_url = request.data.get('callback_url') or request.build_absolute_uri('/parent/fees')
+
+        requested_callback = request.data.get('callback_url')
+        if requested_callback and _is_safe_callback_url(requested_callback, request):
+            callback_url = requested_callback
+        else:
+            callback_url = request.build_absolute_uri('/parent/fees')
         if '?' in callback_url:
             callback_url += f"&reference={ref}"
         else:
@@ -591,10 +657,12 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         payload = {
             'email': email,
             'amount': amount_kobo,
+            'currency': 'NGN',
             'reference': ref,
             'callback_url': callback_url,
             'metadata': {
                 'student_fee_id': str(student_fee.id),
+                'school_id': str(student_fee.school_id) if student_fee.school_id else '',
                 'amount': str(amount),
             }
         }
@@ -606,55 +674,87 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 return Response(r_data.get('data'))
             else:
                 return Response({'error': r_data.get('message', 'Failed to initialize Paystack transaction.')}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            logger.exception(f"Paystack API connection error on fee {student_fee.id}: {e}")
-            return Response({'error': f'Paystack API connection error: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            logger.exception("Paystack API connection error on fee %s", student_fee.id)
+            return Response({'error': 'Paystack API connection error. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=False, methods=['post'])
     def verify_paystack(self, request):
-        """Verify transaction with Paystack and credit student fee."""
-        reference = request.data.get('reference')
-        fee_id = request.data.get('student_fee_id')
-
+        """Verify transaction with Paystack and record pending payment (authz & tenant scoped)."""
+        reference = (request.data.get('reference') or '').strip()
         if not reference:
             return Response({'error': 'Transaction reference is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        existing_payment = PaymentRecord.objects.filter(transaction_id=reference).first()
+        user = request.user
+        active_school = self.get_active_school()
+
+        def _is_authorized_for_fee(fee):
+            if can_manage_finance(user):
+                return not (active_school and fee.school_id != active_school.id)
+            if user.role == 'student':
+                return fee.student_id == user.id
+            if user.role == 'parent':
+                linked_parent = getattr(getattr(fee.student, 'student_profile', None), 'parent', None)
+                return linked_parent is not None and linked_parent.id == user.id
+            return False
+
+        existing_payment = PaymentRecord.objects.select_related(
+            'student_fee__student__student_profile__parent', 'student_fee__fee_type', 'student_fee__term'
+        ).filter(transaction_id=reference).first()
         if existing_payment:
+            if not _is_authorized_for_fee(existing_payment.student_fee):
+                return Response({'error': 'Unauthorized.'}, status=status.HTTP_403_FORBIDDEN)
             return Response({
                 'message': 'Payment already verified.',
                 'student_fee': StudentFeeSerializer(existing_payment.student_fee).data
             })
 
-        paystack_key = getattr(settings, 'PAYSTACK_SECRET_KEY', '')
+        paystack_key = _get_paystack_secret_key(active_school)
         if not paystack_key:
             return Response({'error': 'Paystack gateway is not configured. Cannot verify transactions.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        headers = {
-            'Authorization': f'Bearer {paystack_key}',
-        }
+        headers = {'Authorization': f'Bearer {paystack_key}'}
         try:
             r = requests.get(f'https://api.paystack.co/transaction/verify/{reference}', headers=headers, timeout=15)
             r_data = r.json()
-            if r.status_code == 200 and r_data.get('status') is True:
-                data = r_data.get('data')
-                if data.get('status') != 'success':
-                    return Response({'error': f"Transaction verification failed: status is {data.get('status')}"}, status=status.HTTP_400_BAD_REQUEST)
-                
-                amount = Decimal(str(data.get('amount'))) / Decimal('100')
-                fee_id = data.get('metadata', {}).get('student_fee_id') or fee_id
-                if not fee_id:
-                    return Response({'error': 'Student fee information missing in transaction metadata.'}, status=status.HTTP_400_BAD_REQUEST)
-                
-                try:
-                    student_fee = StudentFee.objects.get(id=fee_id)
-                except StudentFee.DoesNotExist:
-                    return Response({'error': 'Student fee not found.'}, status=status.HTTP_404_NOT_FOUND)
-            else:
+            if r.status_code != 200 or r_data.get('status') is not True:
                 return Response({'error': r_data.get('message', 'Failed to verify transaction with Paystack.')}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            logger.exception(f"Paystack verification error for ref {reference}: {e}")
-            return Response({'error': f'Paystack API connection error: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            data = r_data.get('data') or {}
+            if data.get('status') != 'success':
+                return Response({'error': f"Transaction verification failed: status is {data.get('status')}"}, status=status.HTTP_400_BAD_REQUEST)
+
+            currency = (data.get('currency') or 'NGN').upper()
+            if currency != 'NGN':
+                return Response({'error': f'Unsupported payment currency: {currency}.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            metadata = data.get('metadata') or {}
+            # Never trust client-supplied student_fee_id fallback when metadata lacks it
+            fee_id = metadata.get('student_fee_id')
+            if not fee_id:
+                return Response({'error': 'Student fee information missing in transaction metadata.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                student_fee = StudentFee.objects.select_related(
+                    'student__student_profile__parent', 'fee_type', 'term'
+                ).get(id=fee_id)
+            except StudentFee.DoesNotExist:
+                return Response({'error': 'Student fee not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+            if not _is_authorized_for_fee(student_fee):
+                return Response({'error': 'Unauthorized.'}, status=status.HTTP_403_FORBIDDEN)
+
+            amount = Decimal(str(data.get('amount'))) / Decimal('100')
+            expected_meta_amount = metadata.get('amount')
+            if expected_meta_amount is not None:
+                try:
+                    if amount != Decimal(str(expected_meta_amount)):
+                        return Response({'error': 'Verified payment amount does not match expected amount.'}, status=status.HTTP_400_BAD_REQUEST)
+                except Exception:
+                    return Response({'error': 'Invalid expected amount in transaction metadata.'}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception:
+            logger.exception("Paystack verification error for ref %s", reference)
+            return Response({'error': 'Paystack API connection error. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         try:
             payment = student_fee.apply_payment(
@@ -664,6 +764,11 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 actor=None,
                 is_confirmed=False,  # Gateway payments require admin confirmation
             )
+        except IntegrityError:
+            return Response({
+                'message': 'Payment already verified.',
+                'student_fee': StudentFeeSerializer(student_fee).data
+            })
         except ValueError as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -674,12 +779,13 @@ class StudentFeeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         })
 
 
-class PaymentRecordViewSet(viewsets.ModelViewSet):
+class PaymentRecordViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = PaymentRecord.objects.select_related(
         'student_fee__student', 'student_fee__fee_type', 'student_fee__term', 'received_by'
     ).all()
     serializer_class = PaymentRecordSerializer
     permission_classes = [permissions.IsAuthenticated]
+    tenant_field = 'student_fee__school'
 
     def get_queryset(self):
         user = self.request.user
@@ -689,6 +795,8 @@ class PaymentRecordViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(student_fee__student=user)
         elif user.role == 'parent':
             queryset = queryset.filter(student_fee__student__student_profile__parent=user)
+        elif not (can_view_finance(user) or can_manage_finance(user)):
+            return queryset.none()
 
         student_id = self.request.query_params.get('student')
         if student_id:
@@ -731,12 +839,18 @@ class PaymentRecordViewSet(viewsets.ModelViewSet):
         if not can_manage_finance(self.request.user):
             raise PermissionDenied("Only finance managers and administrators can record manual payments.")
         fee = serializer.validated_data.get('student_fee')
+        active_school = self.get_active_school()
+        if active_school and fee and fee.school_id != active_school.id:
+            raise PermissionDenied("Fee does not belong to your school.")
         amount = serializer.validated_data.get('amount')
         payment_method = serializer.validated_data.get('payment_method', 'cash')
-        transaction_id = serializer.validated_data.get('transaction_id')
+        transaction_id = (serializer.validated_data.get('transaction_id') or '').strip() or None
+
+        if transaction_id and PaymentRecord.objects.filter(transaction_id=transaction_id).exists():
+            raise ValidationError({'transaction_id': 'A payment with this transaction reference already exists.'})
 
         try:
-            fee.apply_payment(
+            payment = fee.apply_payment(
                 amount=amount,
                 payment_method=payment_method,
                 transaction_id=transaction_id,
@@ -744,25 +858,34 @@ class PaymentRecordViewSet(viewsets.ModelViewSet):
                 actor=self.request.user,
                 is_confirmed=True,  # Admin-recorded payments are auto-confirmed
             )
+            serializer.instance = payment
+        except IntegrityError:
+            raise ValidationError({'transaction_id': 'A payment with this transaction reference already exists.'})
         except ValueError as e:
-            from rest_framework.exceptions import ValidationError
             raise ValidationError({'error': str(e)})
 
     def perform_update(self, serializer):
         if not can_manage_finance(self.request.user):
             raise PermissionDenied("Only finance managers can modify payment records.")
+        instance = self.get_object()
+        immutable = {'amount', 'student_fee', 'payment_method', 'transaction_id'}
+        for field in immutable:
+            if field in serializer.validated_data and serializer.validated_data[field] != getattr(instance, field):
+                raise ValidationError({field: 'Immutable ledger field cannot be modified. Use rejection or reversal workflows.'})
         serializer.save()
 
     def perform_destroy(self, instance):
         if not can_manage_finance(self.request.user):
             raise PermissionDenied("Only finance managers can delete payment records.")
+        if instance.is_confirmed:
+            raise ValidationError({'error': 'Confirmed payment records cannot be deleted to preserve ledger integrity.'})
         instance.delete()
 
     @action(detail=True, methods=['post'])
     def confirm_payment(self, request, pk=None):
         """Admin confirms a pending gateway payment, crediting the student's fee balance."""
-        if not can_manage_finance(request.user):
-            return Response({'error': 'Only finance managers can confirm payments.'}, status=status.HTTP_403_FORBIDDEN)
+        if not can_confirm_payment(request.user):
+            return Response({'error': 'You do not have permission to confirm payments.'}, status=status.HTTP_403_FORBIDDEN)
 
         with transaction.atomic():
             # Acquire row-lock before the idempotency check to prevent concurrent
@@ -830,8 +953,8 @@ class PaymentRecordViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def reject_payment(self, request, pk=None):
         """Admin rejects a pending gateway payment. The payment record is kept for audit; the fee balance is NOT credited."""
-        if not can_manage_finance(request.user):
-            return Response({'error': 'Only finance managers can reject payments.'}, status=status.HTTP_403_FORBIDDEN)
+        if not can_confirm_payment(request.user):
+            return Response({'error': 'You do not have permission to reject payments.'}, status=status.HTTP_403_FORBIDDEN)
 
         reason = request.data.get('reason', '').strip()
         if not reason:
@@ -882,10 +1005,11 @@ class PaymentRecordViewSet(viewsets.ModelViewSet):
         })
 
 
-class PayrollViewSet(viewsets.ModelViewSet):
-    queryset = Payroll.objects.select_related('teacher').all()
+class PayrollViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    queryset = Payroll.objects.select_related('teacher', 'school').all()
     serializer_class = PayrollSerializer
     permission_classes = [permissions.IsAuthenticated]
+    tenant_field = 'school'
 
     def get_queryset(self):
         user = self.request.user
@@ -928,19 +1052,28 @@ class PayrollViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if not can_manage_payroll(self.request.user):
             raise PermissionDenied('You do not have permission to create payroll records.')
-        payroll = serializer.save()
+        school = self.get_active_school()
+        teacher = serializer.validated_data.get('teacher')
+        payroll_school = school or getattr(teacher, 'school', None)
+        payroll = serializer.save(school=payroll_school)
         log_payroll_action(payroll, self.request.user, 'payroll_created', updated_value=self.get_serializer(payroll).data)
 
     def perform_update(self, serializer):
         if not can_manage_payroll(self.request.user):
             raise PermissionDenied('You do not have permission to update payroll records.')
-        previous = self.get_serializer(self.get_object()).data
+        instance = self.get_object()
+        if instance.status in ('locked', 'processing', 'paid'):
+            raise ValidationError({'error': f'Cannot modify a payroll record in {instance.status} state.'})
+        previous = self.get_serializer(instance).data
         payroll = serializer.save()
         log_payroll_action(payroll, self.request.user, 'payroll_updated', previous, self.get_serializer(payroll).data)
 
     def destroy(self, request, *args, **kwargs):
         if not can_manage_payroll(request.user):
             return Response({'error': 'You do not have permission to delete payroll records.'}, status=status.HTTP_403_FORBIDDEN)
+        instance = self.get_object()
+        if instance.status in ('approved', 'locked', 'processing', 'paid'):
+            return Response({'error': f'Cannot delete a payroll record in {instance.status} state.'}, status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
 
     # ── Summary ───────────────────────────────────────────────────────────────
@@ -952,8 +1085,11 @@ class PayrollViewSet(viewsets.ModelViewSet):
 
         queryset = self.get_queryset()
         now = timezone.now()
-        month = int(request.query_params.get('month', now.month))
-        year = int(request.query_params.get('year', now.year))
+        try:
+            month = int(request.query_params.get('month', now.month))
+            year = int(request.query_params.get('year', now.year))
+        except (TypeError, ValueError):
+            return Response({'error': 'Invalid month or year parameter.'}, status=status.HTTP_400_BAD_REQUEST)
         period = queryset.filter(month=month, year=year)
 
         total_payroll = sum((p.net_salary for p in period), Decimal('0.00'))
@@ -997,7 +1133,10 @@ class PayrollViewSet(viewsets.ModelViewSet):
             return Response({'error': 'You do not have permission to view payroll staff records.'}, status=status.HTTP_403_FORBIDDEN)
 
         from accounts.models import User
+        school = self.get_active_school()
         users = User.objects.filter(role__in=['teacher', 'admin'], is_active=True).select_related('teacher_profile')
+        if school:
+            users = users.filter(school=school)
         role_filter = request.query_params.get('role')
         employment_type = request.query_params.get('employment_type')
         payroll_status = request.query_params.get('payroll_status')
@@ -1016,18 +1155,23 @@ class PayrollViewSet(viewsets.ModelViewSet):
                 Q(teacher_profile__staff_id__icontains=search)
             )
 
+        base_payrolls = self.get_queryset()
         target_month = request.query_params.get('month')
         target_year = request.query_params.get('year')
         if target_month and target_year:
-            payroll_lookup = {
-                str(p.teacher_id): p
-                for p in Payroll.objects.filter(month=target_month, year=target_year)
-            }
+            records = base_payrolls.filter(month=target_month, year=target_year)
+            if payroll_status:
+                records = records.filter(status=payroll_status)
+            if department:
+                records = records.filter(department__iexact=department)
+            payroll_lookup = {str(p.teacher_id): p for p in records}
+            if payroll_status or department:
+                users = users.filter(id__in=payroll_lookup.keys())
         else:
-            latest_period = Payroll.objects.order_by('-year', '-month').values('year', 'month').first()
+            latest_period = base_payrolls.order_by('-year', '-month').values('year', 'month').first()
             payroll_lookup = {}
             if latest_period:
-                records = Payroll.objects.filter(year=latest_period['year'], month=latest_period['month'])
+                records = base_payrolls.filter(year=latest_period['year'], month=latest_period['month'])
                 if payroll_status:
                     records = records.filter(status=payroll_status)
                 if department:
@@ -1078,14 +1222,17 @@ class PayrollViewSet(viewsets.ModelViewSet):
     def approve(self, request, pk=None):
         if not can_manage_payroll(request.user):
             return Response({'error': 'You do not have permission to approve payroll.'}, status=status.HTTP_403_FORBIDDEN)
-        payroll = self.get_object()
-        if payroll.status not in ['draft', 'preview']:
-            return Response({'error': 'Only draft or preview payroll can be approved.'}, status=status.HTTP_400_BAD_REQUEST)
-        previous = {'status': payroll.status}
-        payroll.status = 'approved'
-        payroll.approved_by = request.user
-        payroll.approved_at = timezone.now()
-        payroll.save()
+        with transaction.atomic():
+            payroll = Payroll.objects.select_for_update().get(id=self.get_object().id)
+            if payroll.teacher_id == request.user.id and not (getattr(request.user, 'is_superuser', False) or getattr(request.user, 'is_platform_admin', False)):
+                return Response({'error': 'You cannot approve your own payroll record.'}, status=status.HTTP_403_FORBIDDEN)
+            if payroll.status not in ['draft', 'preview']:
+                return Response({'error': 'Only draft or preview payroll can be approved.'}, status=status.HTTP_400_BAD_REQUEST)
+            previous = {'status': payroll.status}
+            payroll.status = 'approved'
+            payroll.approved_by = request.user
+            payroll.approved_at = timezone.now()
+            payroll.save()
         log_payroll_action(payroll, request.user, 'payroll_approved', previous, {'status': payroll.status})
         self._notify_staff(payroll, 'Payroll Processed', f'Your payroll for {payroll.month}/{payroll.year} has been processed.')
         return Response(self.get_serializer(payroll).data)
@@ -1094,13 +1241,14 @@ class PayrollViewSet(viewsets.ModelViewSet):
     def lock(self, request, pk=None):
         if not can_manage_payroll(request.user):
             return Response({'error': 'You do not have permission to lock payroll.'}, status=status.HTTP_403_FORBIDDEN)
-        payroll = self.get_object()
-        if payroll.status not in ['approved', 'processing']:
-            return Response({'error': 'Approve payroll before locking it.'}, status=status.HTTP_400_BAD_REQUEST)
-        previous = {'status': payroll.status}
-        payroll.status = 'locked'
-        payroll.locked_at = timezone.now()
-        payroll.save()
+        with transaction.atomic():
+            payroll = Payroll.objects.select_for_update().get(id=self.get_object().id)
+            if payroll.status not in ['approved', 'processing']:
+                return Response({'error': 'Approve payroll before locking it.'}, status=status.HTTP_400_BAD_REQUEST)
+            previous = {'status': payroll.status}
+            payroll.status = 'locked'
+            payroll.locked_at = timezone.now()
+            payroll.save()
         log_payroll_action(payroll, request.user, 'payroll_locked', previous, {'status': payroll.status})
         return Response(self.get_serializer(payroll).data)
 
@@ -1108,19 +1256,22 @@ class PayrollViewSet(viewsets.ModelViewSet):
     def mark_paid(self, request, pk=None):
         if not can_manage_payroll(request.user):
             return Response({'error': 'You do not have permission to process payroll payments.'}, status=status.HTTP_403_FORBIDDEN)
-        payroll = self.get_object()
-        if payroll.status == 'paid':
-            return Response({'error': 'Payroll is already marked as paid.'}, status=status.HTTP_400_BAD_REQUEST)
-        previous = {'status': payroll.status, 'payment_date': str(payroll.payment_date), 'payment_reference': payroll.payment_reference}
-        payroll.status = 'paid'
-        payroll.payment_date = timezone.now().date()
-        payroll.payment_reference = (
-            request.data.get('payment_reference') or
-            payroll.payment_reference or
-            f"PAY-{payroll.year}{payroll.month:02d}-{str(payroll.id)[:8].upper()}"
-        )
-        payroll.payment_method = request.data.get('payment_method', payroll.payment_method)
-        payroll.save()
+        with transaction.atomic():
+            payroll = Payroll.objects.select_for_update().get(id=self.get_object().id)
+            if payroll.status == 'paid':
+                return Response({'error': 'Payroll is already marked as paid.'}, status=status.HTTP_400_BAD_REQUEST)
+            if payroll.status not in ['approved', 'locked', 'processing']:
+                return Response({'error': 'Payroll must be approved or locked before marking as paid.'}, status=status.HTTP_400_BAD_REQUEST)
+            previous = {'status': payroll.status, 'payment_date': str(payroll.payment_date), 'payment_reference': payroll.payment_reference}
+            payroll.status = 'paid'
+            payroll.payment_date = timezone.now().date()
+            payroll.payment_reference = (
+                request.data.get('payment_reference') or
+                payroll.payment_reference or
+                f"PAY-{payroll.year}{payroll.month:02d}-{str(payroll.id)[:8].upper()}"
+            )
+            payroll.payment_method = request.data.get('payment_method', payroll.payment_method)
+            payroll.save()
         log_payroll_action(payroll, request.user, 'salary_payment_processed', previous, {
             'status': payroll.status,
             'payment_date': str(payroll.payment_date),
@@ -1137,13 +1288,14 @@ class PayrollViewSet(viewsets.ModelViewSet):
     def reverse(self, request, pk=None):
         if not can_manage_payroll(request.user):
             return Response({'error': 'You do not have permission to reverse payroll.'}, status=status.HTTP_403_FORBIDDEN)
-        payroll = self.get_object()
-        if payroll.status not in ['paid', 'failed']:
-            return Response({'error': 'Only paid or failed payroll can be reversed.'}, status=status.HTTP_400_BAD_REQUEST)
-        previous = {'status': payroll.status, 'payment_reference': payroll.payment_reference}
-        payroll.status = 'reversed'
-        payroll.notes = request.data.get('reason', payroll.notes)
-        payroll.save()
+        with transaction.atomic():
+            payroll = Payroll.objects.select_for_update().get(id=self.get_object().id)
+            if payroll.status not in ['paid', 'failed']:
+                return Response({'error': 'Only paid or failed payroll can be reversed.'}, status=status.HTTP_400_BAD_REQUEST)
+            previous = {'status': payroll.status, 'payment_reference': payroll.payment_reference}
+            payroll.status = 'reversed'
+            payroll.notes = request.data.get('reason', payroll.notes)
+            payroll.save()
         log_payroll_action(payroll, request.user, 'payroll_reversed', previous, {'status': payroll.status, 'reason': payroll.notes})
         self._notify_staff(payroll, 'Payroll Adjusted', f'Your payroll for {payroll.month}/{payroll.year} has been adjusted. Please contact HR for details.')
         return Response(self.get_serializer(payroll).data)
@@ -1173,6 +1325,8 @@ class PayrollViewSet(viewsets.ModelViewSet):
                         val = Decimal(str(val))
                     except Exception:
                         return Response({'error': f'Invalid value for {field}.'}, status=status.HTTP_400_BAD_REQUEST)
+                    if val < Decimal('0'):
+                        return Response({'error': f'{field} cannot be negative.'}, status=status.HTTP_400_BAD_REQUEST)
                 setattr(payroll, field, val)
 
         payroll.save()
@@ -1204,9 +1358,9 @@ class PayrollViewSet(viewsets.ModelViewSet):
         if not ids:
             return Response({'error': 'No payroll IDs provided.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        records = Payroll.objects.filter(id__in=ids).exclude(status__in=['paid', 'reversed', 'cancelled'])
+        records = self.get_queryset().filter(id__in=ids, status__in=['approved', 'locked', 'processing']).select_for_update()
         paid_count = 0
-        
+
         with transaction.atomic():
             for payroll in records:
                 previous = {'status': payroll.status}
@@ -1233,11 +1387,13 @@ class PayrollViewSet(viewsets.ModelViewSet):
         if not ids:
             return Response({'error': 'No payroll IDs provided.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        records = Payroll.objects.filter(id__in=ids, status__in=['draft', 'preview'])
+        records = self.get_queryset().filter(id__in=ids, status__in=['draft', 'preview']).select_for_update()
         count = 0
-        
+
         with transaction.atomic():
             for payroll in records:
+                if payroll.teacher_id == request.user.id and not (getattr(request.user, 'is_superuser', False) or getattr(request.user, 'is_platform_admin', False)):
+                    continue
                 previous = {'status': payroll.status}
                 payroll.status = 'approved'
                 payroll.approved_by = request.user
@@ -1277,14 +1433,17 @@ class PayrollViewSet(viewsets.ModelViewSet):
         include_admin = request.data.get('include_admin', False)
 
         from accounts.models import User
+        school = self.get_active_school()
         role_filter = ['teacher']
         if include_admin:
             role_filter.append('admin')
         staff = User.objects.filter(role__in=role_filter, is_active=True)
+        if school:
+            staff = staff.filter(school=school)
 
         created_count = 0
         skipped_count = 0
-        
+
         with transaction.atomic():
             for member in staff:
                 salary = Decimal('0.00')
@@ -1296,6 +1455,7 @@ class PayrollViewSet(viewsets.ModelViewSet):
                     month=month,
                     year=year,
                     defaults={
+                        'school': school or getattr(member, 'school', None),
                         'basic_salary': salary or Decimal('50000.00'),
                         'bonuses': 0,
                         'deductions': 0,
@@ -1327,11 +1487,14 @@ class PayrollViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
 
         now = timezone.now()
-        month = int(request.query_params.get('month', now.month))
-        year = int(request.query_params.get('year', now.year))
+        try:
+            month = int(request.query_params.get('month', now.month))
+            year = int(request.query_params.get('year', now.year))
+        except (TypeError, ValueError):
+            return Response({'error': 'Invalid month or year parameter.'}, status=status.HTTP_400_BAD_REQUEST)
         report_type = request.query_params.get('type', 'monthly_summary')
 
-        records = Payroll.objects.select_related('teacher').filter(month=month, year=year)
+        records = self.get_queryset().filter(month=month, year=year)
 
         if report_type == 'monthly_summary':
             total_basic = sum(r.basic_salary for r in records)
@@ -1491,8 +1654,18 @@ class PaystackWebhookView(APIView):
             return Response({'error': 'Student fee not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         try:
+            currency = (data.get('currency') or 'NGN').upper()
+            if currency != 'NGN':
+                logger.warning("Paystack webhook unsupported currency %s for ref %s", currency, reference)
+                return Response({'status': 'ignored', 'reason': 'unsupported_currency'}, status=status.HTTP_200_OK)
+
             amount_kobo = data.get('amount')
             amount = Decimal(str(amount_kobo)) / Decimal('100')
+            expected_meta_amount = metadata.get('amount')
+            if expected_meta_amount is not None and amount != Decimal(str(expected_meta_amount)):
+                logger.warning("Paystack webhook amount mismatch ref %s: got=%s expected=%s", reference, amount, expected_meta_amount)
+                return Response({'status': 'ignored', 'reason': 'amount_mismatch'}, status=status.HTTP_200_OK)
+
             student_fee.apply_payment(
                 amount=amount,
                 payment_method='online',
@@ -1500,8 +1673,13 @@ class PaystackWebhookView(APIView):
                 actor=None,
                 is_confirmed=False,
             )
+        except IntegrityError:
+            return Response({'status': 'already_processed', 'reference': reference}, status=status.HTTP_200_OK)
+        except ValueError as exc:
+            logger.warning("Paystack webhook skipped ref %s: %s", reference, exc)
+            return Response({'status': 'ignored', 'reason': str(exc)}, status=status.HTTP_200_OK)
         except Exception as exc:
-            logger.warning(f"Paystack webhook failed applying payment ref {reference}: {exc}")
-            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            logger.exception("Paystack webhook unexpected error ref %s", reference)
+            return Response({'error': 'Internal webhook processing error.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({'status': 'recorded', 'reference': reference}, status=status.HTTP_200_OK)

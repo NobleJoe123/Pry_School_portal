@@ -8,6 +8,7 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
@@ -15,6 +16,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from accounts.permissions import IsAdmin
 from academics.models import Term
 from academics.views import UNIFIED_GRADING_SCALE
+from .middleware import get_explicit_tenant_slug
 from .models import (
     School,
     SchoolBranding,
@@ -75,7 +77,14 @@ def tenant_config(request):
     """
     school = getattr(request, 'tenant', None)
     if not school:
-        school = School.objects.select_related('branding', 'settings').order_by('created_at').first()
+        if get_explicit_tenant_slug(request):
+            return Response({'error': 'School not found.'}, status=status.HTTP_404_NOT_FOUND)
+        school = (
+            School.objects.select_related('branding', 'settings')
+            .filter(status__in=['active', 'trial'])
+            .order_by('created_at')
+            .first()
+        )
 
     if not school:
         return Response({
@@ -117,7 +126,6 @@ def tenant_config(request):
         Term.objects.select_related('academic_year')
         .filter(academic_year__school=school, is_current=True)
         .first()
-        or Term.objects.select_related('academic_year').filter(is_current=True).first()
     )
     active_term = None
     if active_term_obj:
@@ -178,6 +186,7 @@ class SchoolRoleViewSet(viewsets.ModelViewSet):
         'update': 'roles.manage',
         'partial_update': 'roles.manage',
         'destroy': 'roles.manage',
+        'assign_role': 'roles.manage',
     }
 
     def _get_school(self):
@@ -233,12 +242,17 @@ class SchoolRoleViewSet(viewsets.ModelViewSet):
 # Super Admin Platform Auth (/api/platform/auth/*)
 # ─────────────────────────────────────────────────────────────────────────────
 
+class PlatformLoginThrottle(ScopedRateThrottle):
+    scope = 'login'
+
+
 class PlatformLoginView(APIView):
     """
     Isolated login endpoint for the Skulify Super Admin Console (port 5174).
     Rejects regular school admins, teachers, parents, and students.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PlatformLoginThrottle]
 
     def post(self, request):
         identifier = (request.data.get('email') or request.data.get('username') or '').strip()
@@ -272,6 +286,11 @@ class PlatformLoginView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=['last_login'])
 
+        # Ensure AuditLogMiddleware records the authenticated platform admin actor
+        request.user = user
+        if hasattr(request, '_request'):
+            request._request.user = user
+
         response = Response({
             'access': str(refresh.access_token),
             'user': {
@@ -291,14 +310,17 @@ class PlatformLoginView(APIView):
 
 class PlatformRefreshView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PlatformLoginThrottle]
 
     def post(self, request):
-        raw_refresh = request.COOKIES.get(PLATFORM_COOKIE_NAME) or request.data.get('refresh')
+        raw_refresh = request.COOKIES.get(PLATFORM_COOKIE_NAME)
         if not raw_refresh:
             return Response({'error': 'No platform refresh token.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         try:
             old_token = RefreshToken(raw_refresh)
+            if old_token.get('scope') != 'platform_admin':
+                return Response({'error': 'Invalid platform token scope.'}, status=status.HTTP_403_FORBIDDEN)
             user_id = old_token['user_id']
             user = User.objects.filter(id=user_id, is_active=True).first()
             if not user or not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
@@ -308,8 +330,8 @@ class PlatformRefreshView(APIView):
             new_refresh['scope'] = 'platform_admin'
             try:
                 old_token.blacklist()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning('Failed to blacklist rotated platform refresh token: %s', exc)
 
             response = Response({
                 'access': str(new_refresh.access_token),
@@ -341,7 +363,7 @@ class PlatformLogoutView(APIView):
             except Exception:
                 pass
         response = Response({'message': 'Signed out of Skulify Super Admin Console.'})
-        response.delete_cookie(PLATFORM_COOKIE_NAME, path='/api/platform/auth/')
+        response.delete_cookie(PLATFORM_COOKIE_NAME, path='/api/platform/auth/', samesite='Lax')
         return response
 
 

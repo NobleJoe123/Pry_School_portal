@@ -450,6 +450,13 @@ class SupportTicket(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(
+        'tenants.School',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='support_tickets',
+    )
     parent = models.ForeignKey(
         User,
         on_delete=models.CASCADE,

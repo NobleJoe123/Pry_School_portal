@@ -1,31 +1,43 @@
+import logging
 import time
 from django.http import JsonResponse
 from tenants.models import School, ActivityAuditLog
 
+logger = logging.getLogger(__name__)
 
 LOCAL_HOSTS = {'localhost', '127.0.0.1', '0.0.0.0', 'backend', 'testserver'}
 
 
-def resolve_school_from_request(request):
-    """
-    Resolve active tenant School from:
-      1. X-School-Slug / X-Tenant-Slug header
-      2. ?school=<slug> query param
-      3. Custom domain or subdomain of Host header
-      4. Authenticated user's assigned school
-      5. Default first active school (e.g. 'anyi')
-    """
-    slug = (
+def get_explicit_tenant_slug(request):
+    return (
         request.headers.get('X-School-Slug')
         or request.headers.get('X-Tenant-Slug')
         or request.GET.get('school')
         or ''
     ).strip().lower()
 
+
+def resolve_school_from_request(request):
+    """
+    Resolve active tenant School securely:
+      1. Authenticated non-platform user bound to a school is ALWAYS locked to user.school
+         (prevents X-School-Slug / ?school= spoofing and suspension bypass).
+      2. Explicit X-School-Slug / X-Tenant-Slug header or ?school=<slug> query param.
+         If supplied and unknown, returns None (fail closed, no silent fallback).
+      3. Custom domain or subdomain of Host header.
+      4. Default first active/trial school ONLY when no explicit slug/host was requested
+         (supports pre-login localhost browsing).
+    """
+    user = getattr(request, 'user', None)
+    is_auth = bool(user and getattr(user, 'is_authenticated', False))
+    is_platform = is_auth and (getattr(user, 'is_platform_admin', False) or getattr(user, 'is_superuser', False))
+
+    if is_auth and not is_platform and getattr(user, 'school_id', None):
+        return School.objects.select_related('branding', 'settings').filter(id=user.school_id).first()
+
+    slug = get_explicit_tenant_slug(request)
     if slug:
-        school = School.objects.select_related('branding', 'settings').filter(slug=slug).first()
-        if school:
-            return school
+        return School.objects.select_related('branding', 'settings').filter(slug=slug).first()
 
     host = (request.get_host() or '').split(':')[0].lower()
     if host and host not in LOCAL_HOSTS:
@@ -37,12 +49,8 @@ def resolve_school_from_request(request):
             by_sub = School.objects.select_related('branding', 'settings').filter(slug=parts[0]).first()
             if by_sub:
                 return by_sub
-
-    user = getattr(request, 'user', None)
-    if user and getattr(user, 'is_authenticated', False) and getattr(user, 'school_id', None):
-        user_school = School.objects.select_related('branding', 'settings').filter(id=user.school_id).first()
-        if user_school:
-            return user_school
+        # Unrecognized non-local domain: do not silently leak another school
+        return None
 
     return (
         School.objects.select_related('branding', 'settings')
@@ -68,6 +76,7 @@ class TenantMiddleware:
         try:
             school = resolve_school_from_request(request)
         except Exception:
+            logger.exception('Tenant resolution failed for path=%s', path)
             school = None
 
         request.tenant = school
@@ -148,7 +157,7 @@ class AuditLogMiddleware:
     """
 
     TRACKED_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
-    SKIP_PREFIXES = ('/api/auth/refresh', '/api/platform/auth/refresh', '/static/', '/media/')
+    SKIP_PREFIXES = ('/api/auth/token/refresh', '/api/auth/refresh', '/api/platform/auth/refresh', '/static/', '/media/')
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -201,6 +210,6 @@ class AuditLogMiddleware:
             )
         except Exception:
             # Never break primary API responses due to audit logging errors
-            pass
+            logger.exception('Audit logging failed for %s %s', method, path)
 
         return response

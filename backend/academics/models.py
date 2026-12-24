@@ -1,8 +1,11 @@
+import logging
 import uuid
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.conf import settings
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 class AcademicYear(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -22,8 +25,10 @@ class AcademicYear(models.Model):
     def save(self, *args, **kwargs):
         if self.is_current:
             qs = AcademicYear.objects.exclude(id=self.id)
-            if self.school_id:
+            if self.school_id is not None:
                 qs = qs.filter(school_id=self.school_id)
+            else:
+                qs = qs.filter(school__isnull=True)
             qs.update(is_current=False)
         super().save(*args, **kwargs)
 
@@ -52,25 +57,36 @@ class Term(models.Model):
         return self.resumption_date or self.start_date
 
     def get_next_term(self):
-        """Finds the next logical term in the sequence."""
+        """Finds the next logical term in the sequence within the same school."""
         next_in_year = Term.objects.filter(
             academic_year=self.academic_year,
             start_date__gt=self.start_date
         ).order_by('start_date').first()
         if next_in_year:
             return next_in_year
-        
-        # Look for the first term of the subsequent academic year
-        subsequent_year = AcademicYear.objects.filter(
-            start_date__gt=self.academic_year.start_date
-        ).order_by('start_date').first()
+
+        # Look for the first term of the subsequent academic year in the SAME school
+        year_qs = AcademicYear.objects.filter(start_date__gt=self.academic_year.start_date)
+        if self.academic_year.school_id is not None:
+            year_qs = year_qs.filter(school_id=self.academic_year.school_id)
+        else:
+            year_qs = year_qs.filter(school__isnull=True)
+
+        subsequent_year = year_qs.order_by('start_date').first()
         if subsequent_year:
             return Term.objects.filter(academic_year=subsequent_year).order_by('start_date').first()
         return None
 
     def save(self, *args, **kwargs):
         if self.is_current:
-            Term.objects.exclude(id=self.id).update(is_current=False)
+            qs = Term.objects.exclude(id=self.id)
+            if self.academic_year_id:
+                school_id = self.academic_year.school_id
+                if school_id is not None:
+                    qs = qs.filter(academic_year__school_id=school_id)
+                else:
+                    qs = qs.filter(academic_year__school__isnull=True)
+            qs.update(is_current=False)
             if self.academic_year:
                 self.academic_year.is_current = True
                 self.academic_year.save()
@@ -131,6 +147,7 @@ class Subject(models.Model):
 class AssessmentType(models.Model):
     """e.g. CA 1, CA 2, Exam"""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('tenants.School', on_delete=models.CASCADE, null=True, blank=True, related_name='assessment_types')
     name = models.CharField(max_length=50)
     max_score = models.IntegerField(default=100)
     weight = models.DecimalField(max_digits=5, decimal_places=2, help_text="Weight in percentage (0-100)")
@@ -277,7 +294,8 @@ class SchoolEvent(models.Model):
         if trigger_notification:
             try:
                 from accounts.models import Notification, User
-                # Select target recipients
+                school_id = self.term.academic_year.school_id if (self.term_id and self.term.academic_year_id) else None
+                # Select target recipients scoped to the event's school
                 recipients = User.objects.none()
                 if self.audience == 'all':
                     recipients = User.objects.filter(role__in=['teacher', 'parent'], is_active=True)
@@ -286,6 +304,11 @@ class SchoolEvent(models.Model):
                 elif self.audience == 'parents':
                     recipients = User.objects.filter(role='parent', is_active=True)
 
+                if school_id is not None:
+                    recipients = recipients.filter(school_id=school_id)
+                else:
+                    recipients = recipients.filter(school__isnull=True)
+
                 notifications = []
                 for user in recipients:
                     time_str = f" at {self.start_time.strftime('%I:%M %p')}" if self.start_time else ""
@@ -293,9 +316,10 @@ class SchoolEvent(models.Model):
                     msg = f"A new event has been scheduled: {self.title}.\nDate: {self.date.strftime('%B %d, %Y')}{time_str}{loc_str}."
                     if self.description:
                         msg += f"\n\nDescription: {self.description}"
-                    
+
                     notifications.append(
                         Notification(
+                            school_id=school_id,
                             sender=None,
                             recipient=user,
                             title=f"Calendar: {self.title}",
@@ -306,10 +330,10 @@ class SchoolEvent(models.Model):
                     )
                 if notifications:
                     Notification.objects.bulk_create(notifications)
-                
+
                 SchoolEvent.objects.filter(pk=self.pk).update(notification_sent=True)
-            except Exception as e:
-                print(f"Error sending event notifications: {e}")
+            except Exception:
+                logger.exception("Error sending event notifications for event %s", self.pk)
 
 
 class BehaviorNote(models.Model):
@@ -421,8 +445,10 @@ class ExamHall(models.Model):
     def save(self, *args, **kwargs):
         if self.is_default:
             qs = ExamHall.objects.exclude(id=self.id)
-            if self.school_id:
+            if self.school_id is not None:
                 qs = qs.filter(school_id=self.school_id)
+            else:
+                qs = qs.filter(school__isnull=True)
             qs.update(is_default=False)
         super().save(*args, **kwargs)
 

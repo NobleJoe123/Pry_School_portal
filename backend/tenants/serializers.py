@@ -44,6 +44,15 @@ class SchoolRoleSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate_school(self, value):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        if user and user.is_authenticated and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            if value and getattr(user, 'school_id', None) and value.id != user.school_id:
+                raise serializers.ValidationError('Cannot assign a role to another school.')
+            return user.school
+        return value
+
     def get_users_count(self, obj):
         return obj.users.count()
 

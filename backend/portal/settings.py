@@ -144,12 +144,14 @@ if not DEBUG:
 _extra_csrf = config("CSRF_TRUSTED_ORIGINS", default="")
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in _extra_csrf.split(',') if o.strip()
-] + [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
 ]
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS += [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ]
 
 
 
@@ -165,7 +167,7 @@ S3_SECRET_ACCESS_KEY = config('S3_SECRET_ACCESS_KEY', default='').strip()
 S3_ENDPOINT_URL = config('S3_ENDPOINT_URL', default='').strip()
 S3_REGION_NAME = config('S3_REGION_NAME', default='auto').strip()
 S3_CUSTOM_DOMAIN = config('S3_CUSTOM_DOMAIN', default='').strip()
-S3_QUERYSTRING_AUTH = config('S3_QUERYSTRING_AUTH', default=False, cast=bool)
+S3_QUERYSTRING_AUTH = config('S3_QUERYSTRING_AUTH', default=True, cast=bool)
 S3_ADDRESSING_STYLE = config('S3_ADDRESSING_STYLE', default='path').strip()
 S3_LOCATION = config('S3_LOCATION', default='media').strip()
 
@@ -250,10 +252,18 @@ SIMPLE_JWT = {
 }
 
 # Redis Cache
+def _resolve_redis_url(raw_url: str) -> str:
+    if '://redis:' in raw_url:
+        try:
+            socket.gethostbyname('redis')
+        except socket.gaierror:
+            return raw_url.replace('://redis:', '://127.0.0.1:')
+    return raw_url
+
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': config('REDIS_URL', default='redis://redis:6379/1'),
+        'LOCATION': _resolve_redis_url(config('REDIS_URL', default='redis://redis:6379/1')),
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
         }
@@ -261,8 +271,8 @@ CACHES = {
 }
 
 # Celery Configuration
-CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://redis:6379/0')
-CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='redis://redis:6379/0')
+CELERY_BROKER_URL = _resolve_redis_url(config('CELERY_BROKER_URL', default='redis://redis:6379/0'))
+CELERY_RESULT_BACKEND = _resolve_redis_url(config('CELERY_RESULT_BACKEND', default='redis://redis:6379/0'))
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
@@ -296,7 +306,7 @@ EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
-DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@anyiprimaryschool.ng')
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@skulify.edu')
 
 # Paystack API Keys
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='')

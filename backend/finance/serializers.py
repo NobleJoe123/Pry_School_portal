@@ -22,6 +22,23 @@ class StudentFeeSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentFee
         fields = '__all__'
+        read_only_fields = ('id', 'school', 'amount_paid', 'status')
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        student = attrs.get('student', getattr(self.instance, 'student', None))
+        fee_type = attrs.get('fee_type', getattr(self.instance, 'fee_type', None))
+        term = attrs.get('term', getattr(self.instance, 'term', None))
+        if user and user.is_authenticated and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            school_id = user.school_id
+            if student and getattr(student, 'school_id', None) != school_id:
+                raise serializers.ValidationError({'student': 'Student does not belong to your school.'})
+            if fee_type and getattr(fee_type, 'school_id', None) != school_id:
+                raise serializers.ValidationError({'fee_type': 'Fee type does not belong to your school.'})
+            if term and term.academic_year and term.academic_year.school_id != school_id:
+                raise serializers.ValidationError({'term': 'Term does not belong to your school.'})
+        return attrs
 
 class PaymentRecordSerializer(serializers.ModelSerializer):
     student_name = serializers.CharField(source='student_fee.student.full_name', read_only=True)
@@ -56,6 +73,10 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = PaymentRecord
         fields = '__all__'
+        read_only_fields = (
+            'id', 'received_by', 'is_confirmed', 'confirmed_by', 'confirmed_at',
+            'is_rejected', 'rejected_by', 'rejected_at',
+        )
 
 class PayrollSerializer(serializers.ModelSerializer):
     teacher_name = serializers.CharField(source='teacher.full_name', read_only=True)
@@ -87,6 +108,38 @@ class PayrollSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payroll
         fields = '__all__'
+        read_only_fields = (
+            'id', 'school', 'status', 'approved_by', 'approved_at',
+            'locked_at', 'payment_date', 'payment_reference', 'created_at', 'updated_at',
+        )
+
+    def validate_month(self, value):
+        if value < 1 or value > 12:
+            raise serializers.ValidationError('Month must be between 1 and 12.')
+        return value
+
+    def validate_year(self, value):
+        if value < 2000 or value > 2100:
+            raise serializers.ValidationError('Enter a valid year.')
+        return value
+
+    def validate(self, attrs):
+        money_fields = (
+            'basic_salary', 'housing_allowance', 'transport_allowance',
+            'meal_allowance', 'responsibility_allowance', 'overtime', 'bonuses',
+            'tax', 'pension', 'loans', 'other_deductions', 'deductions',
+            'leave_adjustment', 'attendance_adjustment',
+        )
+        for field in money_fields:
+            if field in attrs and attrs[field] is not None and attrs[field] < 0:
+                raise serializers.ValidationError({field: 'Amount cannot be negative.'})
+        teacher = attrs.get('teacher', getattr(self.instance, 'teacher', None))
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        if teacher and user and user.is_authenticated and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            if getattr(teacher, 'school_id', None) != user.school_id:
+                raise serializers.ValidationError({'teacher': 'Staff member does not belong to your school.'})
+        return attrs
 
 
 class PayrollAuditLogSerializer(serializers.ModelSerializer):
@@ -107,7 +160,11 @@ class PayrollDetailSerializer(PayrollSerializer):
     date_of_joining = serializers.SerializerMethodField()
 
     def get_school_name(self, obj):
-        return "Anyi Primary School"
+        if obj.school_id and obj.school:
+            return obj.school.name
+        if obj.teacher_id and getattr(obj.teacher, 'school', None):
+            return obj.teacher.school.name
+        return "Skulify Academic Portal"
 
     def get_staff_email(self, obj):
         return obj.teacher.email if obj.teacher else None

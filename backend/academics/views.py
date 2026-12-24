@@ -1,3 +1,5 @@
+import logging
+from django.db import transaction
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAdminUser, BasePermission, SAFE_METHODS
@@ -7,6 +9,9 @@ from rest_framework.permissions import AllowAny
 from django.utils import timezone
 from accounts.permissions import IsAdminOrReadOnly, IsTeacherOrAdminWrite
 from tenants.mixins import TenantScopedViewSetMixin
+from finance.services import bill_enrolled_students_for_term
+
+logger = logging.getLogger(__name__)
 from .models import (
     AcademicYear, Term, ClassLevel, SchoolClass, Subject,
     AssessmentType, Assessment, StudentScore, ReportCard,
@@ -35,116 +40,80 @@ class IsAdminOrReadOnlyAllowAny(BasePermission):
         )
 
 
-def resolve_term_id(term_id_param):
+def resolve_term_id(term_id_param, school=None):
     """
     Resolves term_id parameter. If term_id_param is 'REPLACE_WITH_CURRENT_TERM_ID'
-    or empty/None, returns the primary key of the active Term (or None).
+    or empty/None, returns the primary key of the active Term for the given school (or None).
     """
     if not term_id_param or term_id_param == 'REPLACE_WITH_CURRENT_TERM_ID':
-        current_term = Term.objects.filter(is_current=True).first()
+        qs = Term.objects.filter(is_current=True)
+        if school is not None:
+            qs = qs.filter(academic_year__school=school)
+        current_term = qs.first()
         return current_term.id if current_term else None
     return term_id_param
 
 
-def bill_enrolled_students_for_term(term, actor=None):
-    """Auto-generate school fees for all active enrolled students for the given term."""
-    fees_generated_count = 0
-    try:
-        from accounts.models import User, Notification
-        from finance.models import FeeType, StudentFee
-
-        active_students = User.objects.filter(
-            role='student',
-            is_active=True,
-            student_profile__current_class__isnull=False
-        ).select_related('student_profile__current_class__level', 'student_profile__parent')
-
-        parent_notifications = []
-
-        for student in active_students:
-            level = student.student_profile.current_class.level
-            if not level:
-                continue
-            fee_types = FeeType.objects.filter(level=level)
-
-            for ft in fee_types:
-                sf, created = StudentFee.objects.get_or_create(
-                    student=student,
-                    fee_type=ft,
-                    term=term,
-                    defaults={'status': 'outstanding', 'amount_paid': 0}
-                )
-                if created:
-                    fees_generated_count += 1
-                    parent = getattr(getattr(student, 'student_profile', None), 'parent', None)
-                    if parent:
-                        parent_notifications.append(
-                            Notification(
-                                sender=actor,
-                                recipient=parent,
-                                title=f"New School Fees: {term.name}",
-                                message=f"School fees for {term.name} ({ft.name} - ₦{ft.amount:,.2f}) have been published for {student.full_name}.",
-                                category='finance',
-                                audience='selected'
-                            )
-                        )
-
-        if parent_notifications:
-            Notification.objects.bulk_create(parent_notifications)
-    except Exception as e:
-        print(f"Error generating term student fees: {e}")
-
-    return fees_generated_count
-
-
-class AcademicYearViewSet(viewsets.ModelViewSet):
+class AcademicYearViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = AcademicYear.objects.all()
     serializer_class = AcademicYearSerializer
     permission_classes = [IsAdminOrReadOnlyAllowAny]
+    tenant_field = 'school'
 
     @action(detail=True, methods=['post'], url_path='set-current')
     def set_current(self, request, pk=None):
         """
-        Manually activates this AcademicYear as the current academic session.
-        Deactivates all other sessions.
-        Sets its 1st Term (or earliest term) as the active term (and deactivates other terms).
-        Auto-bills all active enrolled students for the active term.
-        Broadcasts notifications to teachers and parents.
+        Manually activates this AcademicYear as the current academic session
+        STRICTLY within its own school.
         """
         year = self.get_object()
-        AcademicYear.objects.exclude(id=year.id).update(is_current=False)
-        year.is_current = True
-        year.save()
+        school_id = year.school_id
+        with transaction.atomic():
+            ay_qs = AcademicYear.objects.exclude(id=year.id)
+            if school_id is not None:
+                ay_qs = ay_qs.filter(school_id=school_id)
+            else:
+                ay_qs = ay_qs.filter(school__isnull=True)
+            ay_qs.update(is_current=False)
+            year.is_current = True
+            year.save()
 
-        # Find or create 1st Term
-        first_term = Term.objects.filter(academic_year=year).order_by('start_date').first()
-        if not first_term:
-            first_term = Term.objects.create(
-                academic_year=year,
-                name='1st Term',
-                start_date=year.start_date,
-                end_date=year.end_date,
-                is_current=True
-            )
-        else:
-            Term.objects.exclude(id=first_term.id).update(is_current=False)
-            first_term.is_current = True
-            resumption_date_str = request.data.get('resumption_date') or request.data.get('start_date')
-            if resumption_date_str:
-                try:
-                    from datetime import datetime
-                    if isinstance(resumption_date_str, str):
-                        first_term.resumption_date = datetime.strptime(resumption_date_str, '%Y-%m-%d').date()
-                    else:
-                        first_term.resumption_date = resumption_date_str
-                except Exception:
-                    pass
-            first_term.save()
+            # Find or create 1st Term
+            first_term = Term.objects.filter(academic_year=year).order_by('start_date').first()
+            if not first_term:
+                first_term = Term.objects.create(
+                    academic_year=year,
+                    name='1st Term',
+                    start_date=year.start_date,
+                    end_date=year.end_date,
+                    is_current=True
+                )
+            else:
+                t_qs = Term.objects.exclude(id=first_term.id)
+                if school_id is not None:
+                    t_qs = t_qs.filter(academic_year__school_id=school_id)
+                else:
+                    t_qs = t_qs.filter(academic_year__school__isnull=True)
+                t_qs.update(is_current=False)
+                first_term.is_current = True
+                resumption_date_str = request.data.get('resumption_date') or request.data.get('start_date')
+                if resumption_date_str:
+                    try:
+                        from datetime import datetime
+                        if isinstance(resumption_date_str, str):
+                            first_term.resumption_date = datetime.strptime(resumption_date_str, '%Y-%m-%d').date()
+                        else:
+                            first_term.resumption_date = resumption_date_str
+                    except Exception:
+                        pass
+                first_term.save()
 
-        # Auto-bill enrolled students for first_term
-        fees_generated_count = bill_enrolled_students_for_term(first_term, request.user if request.user.is_authenticated else None)
+        # Auto-bill enrolled students for first_term (tenant-scoped service)
+        fees_generated_count = bill_enrolled_students_for_term(
+            first_term, request.user if request.user.is_authenticated else None
+        )
 
-        # Notify parents and teachers
+        # Notify parents and teachers in this school only
         notifications_count = 0
         resumption_val = first_term.get_resumption_date()
         formatted_resumption = resumption_val.strftime('%A, %B %d, %Y') if resumption_val else "TBA"
@@ -152,8 +121,13 @@ class AcademicYearViewSet(viewsets.ModelViewSet):
         try:
             from accounts.models import Notification, User
             recipients = User.objects.filter(role__in=['teacher', 'parent'], is_active=True)
+            if school_id is not None:
+                recipients = recipients.filter(school_id=school_id)
+            else:
+                recipients = recipients.filter(school__isnull=True)
             notif_list = [
                 Notification(
+                    school_id=school_id,
                     sender=request.user if request.user.is_authenticated else None,
                     recipient=user,
                     title=f"Academic Session Activated: {year.name}",
@@ -166,8 +140,8 @@ class AcademicYearViewSet(viewsets.ModelViewSet):
             if notif_list:
                 Notification.objects.bulk_create(notif_list)
                 notifications_count = len(notif_list)
-        except Exception as e:
-            print(f"Error creating session notifications: {e}")
+        except Exception:
+            logger.exception("Error creating session notifications for year %s", year.id)
 
         return Response({
             'message': f"Academic Session {year.name} and {first_term.name} are now active. Resumption set for {formatted_resumption}.",
@@ -180,115 +154,140 @@ class AcademicYearViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='rollover')
     def rollover(self, request, pk=None):
         """
-        Academic year rollover & student promotion:
-        1. Ensures the target academic session has classes created matching existing levels/classes.
-        2. Promotes all active students:
-           - Primary 6 (level numeric_level >= 6 or '6' in name) pupils are marked as 'graduated' with current_class=None.
-           - Primary 1-5 pupils are promoted to the next class level in the new session.
-        3. Activates the target academic year and its 1st Term.
-        4. Invoices/auto-bills all active promoted pupils for the 1st Term.
-        5. Dispatches notifications to parents and teachers.
+        Academic year rollover & student promotion STRICTLY scoped to target_year.school.
         """
         target_year = self.get_object()
+        school_id = target_year.school_id
         from accounts.models import StudentProfile, User, Notification
         import re
 
-        levels = list(ClassLevel.objects.all().order_by('numeric_level'))
-        level_map = {lvl.numeric_level: lvl for lvl in levels}
-        max_level_num = max([lvl.numeric_level for lvl in levels]) if levels else 6
-
-        # Make sure target_year has classes matching levels
-        existing_target_classes = {c.name: c for c in SchoolClass.objects.filter(academic_year=target_year)}
-        prior_classes = SchoolClass.objects.exclude(academic_year=target_year)
-        class_names_to_create = set()
-        for pc in prior_classes:
-            class_names_to_create.add((pc.name, pc.level))
-        for lvl in levels:
-            class_names_to_create.add((lvl.name, lvl))
-
-        for c_name, c_level in class_names_to_create:
-            if c_name not in existing_target_classes:
-                created_cls = SchoolClass.objects.create(
-                    name=c_name,
-                    level=c_level,
-                    academic_year=target_year
-                )
-                existing_target_classes[c_name] = created_cls
-
-        promoted_count = 0
-        graduated_count = 0
-
-        active_students = StudentProfile.objects.filter(status='active').select_related('current_class', 'current_class__level', 'user')
-
-        for sp in active_students:
-            curr_class = sp.current_class
-            if not curr_class or not curr_class.level:
-                continue
-
-            curr_numeric = curr_class.level.numeric_level
-            if curr_numeric >= max_level_num or '6' in curr_class.level.name:
-                sp.status = 'graduated'
-                sp.current_class = None
-                sp.save(update_fields=['status', 'current_class'])
-                graduated_count += 1
+        with transaction.atomic():
+            lvl_qs = ClassLevel.objects.all()
+            cls_qs = SchoolClass.objects.all()
+            sp_qs = StudentProfile.objects.filter(status='active')
+            if school_id is not None:
+                lvl_qs = lvl_qs.filter(school_id=school_id)
+                cls_qs = cls_qs.filter(school_id=school_id)
+                sp_qs = sp_qs.filter(user__school_id=school_id)
             else:
-                next_numeric = curr_numeric + 1
-                next_level = level_map.get(next_numeric)
-                if not next_level:
-                    next_level = ClassLevel.objects.filter(numeric_level__gt=curr_numeric).order_by('numeric_level').first()
+                lvl_qs = lvl_qs.filter(school__isnull=True)
+                cls_qs = cls_qs.filter(school__isnull=True)
+                sp_qs = sp_qs.filter(user__school__isnull=True)
 
-                if next_level:
-                    curr_level_name = curr_class.level.name
-                    if curr_class.name.startswith(curr_level_name):
-                        suffix = curr_class.name[len(curr_level_name):]
-                        next_class_name = f"{next_level.name}{suffix}"
-                    else:
-                        next_class_name = re.sub(r'\d+', str(next_numeric), curr_class.name)
-                        if next_class_name == curr_class.name:
-                            next_class_name = next_level.name
+            levels = list(lvl_qs.order_by('numeric_level'))
+            level_map = {lvl.numeric_level: lvl for lvl in levels}
+            max_level_num = max([lvl.numeric_level for lvl in levels]) if levels else 6
 
-                    target_cls = SchoolClass.objects.filter(academic_year=target_year, name__iexact=next_class_name).first()
-                    if not target_cls:
-                        target_cls = SchoolClass.objects.filter(academic_year=target_year, level=next_level).first()
-                    if not target_cls:
-                        target_cls = SchoolClass.objects.create(
-                            name=next_class_name,
-                            level=next_level,
-                            academic_year=target_year
-                        )
-                    sp.current_class = target_cls
-                    sp.save(update_fields=['current_class'])
-                    promoted_count += 1
+            existing_target_classes = {c.name: c for c in cls_qs.filter(academic_year=target_year)}
+            prior_classes = cls_qs.exclude(academic_year=target_year)
+            class_names_to_create = set()
+            for pc in prior_classes:
+                class_names_to_create.add((pc.name, pc.level))
+            for lvl in levels:
+                class_names_to_create.add((lvl.name, lvl))
 
-        # Activate target academic year
-        AcademicYear.objects.exclude(id=target_year.id).update(is_current=False)
-        target_year.is_current = True
-        target_year.save()
+            for c_name, c_level in class_names_to_create:
+                if c_name not in existing_target_classes:
+                    created_cls = SchoolClass.objects.create(
+                        school_id=school_id,
+                        name=c_name,
+                        level=c_level,
+                        academic_year=target_year
+                    )
+                    existing_target_classes[c_name] = created_cls
 
-        # Activate 1st Term
-        first_term = Term.objects.filter(academic_year=target_year).order_by('start_date').first()
-        if not first_term:
-            first_term = Term.objects.create(
-                academic_year=target_year,
-                name='1st Term',
-                start_date=target_year.start_date,
-                end_date=target_year.end_date,
-                is_current=True
-            )
-        else:
-            Term.objects.exclude(id=first_term.id).update(is_current=False)
-            first_term.is_current = True
-            first_term.save()
+            promoted_count = 0
+            graduated_count = 0
 
-        # Invoicing / auto-bill all active students for 1st term
-        fees_generated_count = bill_enrolled_students_for_term(first_term, request.user if request.user.is_authenticated else None)
+            active_students = sp_qs.select_related('current_class', 'current_class__level', 'user')
 
-        # Broadcast notification
+            for sp in active_students:
+                curr_class = sp.current_class
+                if not curr_class or not curr_class.level:
+                    continue
+
+                curr_numeric = curr_class.level.numeric_level
+                if curr_numeric >= max_level_num or '6' in curr_class.level.name:
+                    sp.status = 'graduated'
+                    sp.current_class = None
+                    sp.save(update_fields=['status', 'current_class'])
+                    graduated_count += 1
+                else:
+                    next_numeric = curr_numeric + 1
+                    next_level = level_map.get(next_numeric)
+                    if not next_level:
+                        next_level = lvl_qs.filter(numeric_level__gt=curr_numeric).order_by('numeric_level').first()
+
+                    if next_level:
+                        curr_level_name = curr_class.level.name
+                        if curr_class.name.startswith(curr_level_name):
+                            suffix = curr_class.name[len(curr_level_name):]
+                            next_class_name = f"{next_level.name}{suffix}"
+                        else:
+                            next_class_name = re.sub(r'\d+', str(next_numeric), curr_class.name)
+                            if next_class_name == curr_class.name:
+                                next_class_name = next_level.name
+
+                        target_cls = cls_qs.filter(academic_year=target_year, name__iexact=next_class_name).first()
+                        if not target_cls:
+                            target_cls = cls_qs.filter(academic_year=target_year, level=next_level).first()
+                        if not target_cls:
+                            target_cls = SchoolClass.objects.create(
+                                school_id=school_id,
+                                name=next_class_name,
+                                level=next_level,
+                                academic_year=target_year
+                            )
+                        sp.current_class = target_cls
+                        sp.save(update_fields=['current_class'])
+                        promoted_count += 1
+
+            # Activate target academic year within its school
+            ay_qs = AcademicYear.objects.exclude(id=target_year.id)
+            if school_id is not None:
+                ay_qs = ay_qs.filter(school_id=school_id)
+            else:
+                ay_qs = ay_qs.filter(school__isnull=True)
+            ay_qs.update(is_current=False)
+            target_year.is_current = True
+            target_year.save()
+
+            # Activate 1st Term within its school
+            first_term = Term.objects.filter(academic_year=target_year).order_by('start_date').first()
+            if not first_term:
+                first_term = Term.objects.create(
+                    academic_year=target_year,
+                    name='1st Term',
+                    start_date=target_year.start_date,
+                    end_date=target_year.end_date,
+                    is_current=True
+                )
+            else:
+                t_qs = Term.objects.exclude(id=first_term.id)
+                if school_id is not None:
+                    t_qs = t_qs.filter(academic_year__school_id=school_id)
+                else:
+                    t_qs = t_qs.filter(academic_year__school__isnull=True)
+                t_qs.update(is_current=False)
+                first_term.is_current = True
+                first_term.save()
+
+        # Invoicing / auto-bill active students in this school for 1st term
+        fees_generated_count = bill_enrolled_students_for_term(
+            first_term, request.user if request.user.is_authenticated else None
+        )
+
+        # Broadcast notification within this school only
         notifications_count = 0
         try:
             recipients = User.objects.filter(role__in=['teacher', 'parent'], is_active=True)
+            if school_id is not None:
+                recipients = recipients.filter(school_id=school_id)
+            else:
+                recipients = recipients.filter(school__isnull=True)
             notifs = [
                 Notification(
+                    school_id=school_id,
                     sender=request.user if request.user.is_authenticated else None,
                     recipient=u,
                     title=f"New Academic Session: {target_year.name}",
@@ -305,8 +304,8 @@ class AcademicYearViewSet(viewsets.ModelViewSet):
             if notifs:
                 Notification.objects.bulk_create(notifs)
                 notifications_count = len(notifs)
-        except Exception as e:
-            print(f"Error creating rollover notifications: {e}")
+        except Exception:
+            logger.exception("Error creating rollover notifications for year %s", target_year.id)
 
         return Response({
             'message': f"Rollover to {target_year.name} completed successfully. {promoted_count} pupils promoted, {graduated_count} graduated.",
@@ -319,10 +318,11 @@ class AcademicYearViewSet(viewsets.ModelViewSet):
         }, status=status.HTTP_200_OK)
 
 
-class TermViewSet(viewsets.ModelViewSet):
+class TermViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = Term.objects.all()
     serializer_class = TermSerializer
     permission_classes = [IsAdminOrReadOnlyAllowAny]
+    tenant_field = 'academic_year__school'
 
     @action(detail=True, methods=['post'], url_path='set-current')
     def set_current(self, request, pk=None):
@@ -347,17 +347,23 @@ class TermViewSet(viewsets.ModelViewSet):
         term.is_current = True
         term.save()
 
-        # 1. Dispatch Automated In-App Notifications to Parents & Teachers
+        # 1. Dispatch Automated In-App Notifications to Parents & Teachers in this school
         notifications_count = 0
         resumption_date_val = term.get_resumption_date()
         formatted_resumption = resumption_date_val.strftime('%A, %B %d, %Y') if resumption_date_val else "TBA"
+        school_id = term.academic_year.school_id if term.academic_year_id else None
 
         try:
             from accounts.models import Notification, User
             recipients = User.objects.filter(role__in=['teacher', 'parent'], is_active=True)
-            
+            if school_id is not None:
+                recipients = recipients.filter(school_id=school_id)
+            else:
+                recipients = recipients.filter(school__isnull=True)
+
             notif_list = [
                 Notification(
+                    school_id=school_id,
                     sender=request.user if request.user.is_authenticated else None,
                     recipient=user,
                     title=f"Academic Term Update: {term.name}",
@@ -370,8 +376,8 @@ class TermViewSet(viewsets.ModelViewSet):
             if notif_list:
                 Notification.objects.bulk_create(notif_list)
                 notifications_count = len(notif_list)
-        except Exception as e:
-            print(f"Error creating term notifications: {e}")
+        except Exception:
+            logger.exception("Error creating term notifications for term %s", term.id)
 
         # 2. Auto-Generate / Refresh School Fees for the Active Term
         fees_generated_count = bill_enrolled_students_for_term(term, request.user if request.user.is_authenticated else None)
@@ -406,14 +412,20 @@ class TermViewSet(viewsets.ModelViewSet):
 
         formatted_resumption = resumption_val.strftime('%A, %B %d, %Y') if resumption_val else "a date to be announced soon"
 
-        # Dispatch vacation notification to teachers and parents
+        # Dispatch vacation notification to teachers and parents in this school
         notifications_count = 0
+        school_id = term.academic_year.school_id if term.academic_year_id else None
         try:
             from accounts.models import Notification, User
             recipients = User.objects.filter(role__in=['teacher', 'parent'], is_active=True)
-            
+            if school_id is not None:
+                recipients = recipients.filter(school_id=school_id)
+            else:
+                recipients = recipients.filter(school__isnull=True)
+
             notif_list = [
                 Notification(
+                    school_id=school_id,
                     sender=request.user if request.user.is_authenticated else None,
                     recipient=user,
                     title=f"Vacation Period: {term.name} Ended",
@@ -426,8 +438,8 @@ class TermViewSet(viewsets.ModelViewSet):
             if notif_list:
                 Notification.objects.bulk_create(notif_list)
                 notifications_count = len(notif_list)
-        except Exception as e:
-            print(f"Error creating vacation notifications: {e}")
+        except Exception:
+            logger.exception("Error creating vacation notifications for term %s", term.id)
 
         return Response({
             'message': f"{term.name} vacation period initiated. Resumption notice sent for {formatted_resumption}.",
@@ -458,20 +470,23 @@ class SubjectViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = SubjectSerializer
     permission_classes = [IsAdminOrReadOnly]
 
-class AssessmentTypeViewSet(viewsets.ModelViewSet):
+class AssessmentTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = AssessmentType.objects.all()
     serializer_class = AssessmentTypeSerializer
     permission_classes = [IsAdminOrReadOnly]
+    tenant_field = 'school'
 
-class AssessmentViewSet(viewsets.ModelViewSet):
+class AssessmentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = Assessment.objects.all()
     serializer_class = AssessmentSerializer
     permission_classes = [IsAdminOrReadOnly]
+    tenant_field = 'school_class__school'
 
-class StudentScoreViewSet(viewsets.ModelViewSet):
+class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = StudentScore.objects.all()
     serializer_class = StudentScoreSerializer
     permission_classes = [IsTeacherOrAdminWrite]
+    tenant_field = 'assessment__school_class__school'
 
     def _assert_can_modify_assessment(self, user, assessment):
         if getattr(user, 'role', None) == 'admin' or user.is_staff:
@@ -538,7 +553,7 @@ class StudentScoreViewSet(viewsets.ModelViewSet):
         if subject_id:
             queryset = queryset.filter(assessment__subject_id=subject_id)
             
-        term_id = resolve_term_id(self.request.query_params.get('term'))
+        term_id = resolve_term_id(self.request.query_params.get('term'), school=self.get_active_school())
         if term_id:
             queryset = queryset.filter(assessment__term_id=term_id)
             
@@ -559,49 +574,70 @@ class StudentScoreViewSet(viewsets.ModelViewSet):
 
         data = request.data
         class_id = data.get('school_class')
-        
-        if request.user.role == 'teacher':
-            from academics.models import SchoolClass
-            assigned_class = SchoolClass.objects.filter(id=class_id, teacher=request.user).exists()
-            if not assigned_class:
-                return Response({'error': 'You do not have permission to enter scores for this class.'}, status=status.HTTP_403_FORBIDDEN)
+        school = self.get_active_school()
+
+        cls_qs = SchoolClass.objects.filter(id=class_id)
+        if school:
+            cls_qs = cls_qs.filter(school=school)
+        school_class_obj = cls_qs.first()
+        if not school_class_obj:
+            return Response({'error': 'Class not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.role == 'teacher' and school_class_obj.teacher_id != request.user.id:
+            return Response({'error': 'You do not have permission to enter scores for this class.'}, status=status.HTTP_403_FORBIDDEN)
 
         subject_id = data.get('subject')
         assessment_type_id = data.get('assessment_type')
         date_administered = data.get('date', timezone.now().date())
         records = data.get('records', [])
 
-        term_id = resolve_term_id(data.get('term'))
+        term_id = resolve_term_id(data.get('term'), school=school)
         if not term_id:
             return Response({'error': 'No current term configured.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        assessment, _ = Assessment.objects.get_or_create(
-            school_class_id=class_id,
-            subject_id=subject_id,
-            term_id=term_id,
-            assessment_type_id=assessment_type_id,
-            defaults={
-                'name': f"Assessment {date_administered}",
-                'date_administered': date_administered
-            }
-        )
+        if school:
+            if not Subject.objects.filter(id=subject_id, school=school).exists():
+                return Response({'error': 'Subject not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+            if not Term.objects.filter(id=term_id, academic_year__school=school).exists():
+                return Response({'error': 'Term not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
 
-        created_count = 0
-        for record in records:
-            # allow clearing a score by passing null/empty score_obtained
-            score = record.get('score_obtained')
-            if score is None or score == '':
-                StudentScore.objects.filter(student_id=record['student_id'], assessment=assessment).delete()
-            else:
-                StudentScore.objects.update_or_create(
-                    student_id=record['student_id'],
-                    assessment=assessment,
-                    defaults={
-                        'score_obtained': score,
-                        'remarks': record.get('remarks', '')
-                    }
-                )
-                created_count += 1
+        from accounts.models import User as PortalUser
+        student_ids = [r['student_id'] for r in records if r.get('student_id')]
+        valid_students_qs = PortalUser.objects.filter(id__in=student_ids, role='student')
+        if school:
+            valid_students_qs = valid_students_qs.filter(school=school)
+        valid_student_ids = {str(u.id) for u in valid_students_qs}
+        if len(valid_student_ids) != len(set(str(sid) for sid in student_ids)):
+            return Response({'error': 'One or more students do not belong to this school.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            assessment, _ = Assessment.objects.get_or_create(
+                school_class_id=class_id,
+                subject_id=subject_id,
+                term_id=term_id,
+                assessment_type_id=assessment_type_id,
+                defaults={
+                    'name': f"Assessment {date_administered}",
+                    'date_administered': date_administered
+                }
+            )
+
+            created_count = 0
+            for record in records:
+                # allow clearing a score by passing null/empty score_obtained
+                score = record.get('score_obtained')
+                if score is None or score == '':
+                    StudentScore.objects.filter(student_id=record['student_id'], assessment=assessment).delete()
+                else:
+                    StudentScore.objects.update_or_create(
+                        student_id=record['student_id'],
+                        assessment=assessment,
+                        defaults={
+                            'score_obtained': score,
+                            'remarks': record.get('remarks', '')
+                        }
+                    )
+                    created_count += 1
         
         # Send notification to students and parents
         try:
@@ -624,6 +660,7 @@ class StudentScoreViewSet(viewsets.ModelViewSet):
                 student_msg = f"Your score of {score} has been entered for {subj_name} ({ass_name})."
                 notifications.append(
                     Notification(
+                        school=school_class_obj.school,
                         sender=request.user,
                         recipient=student,
                         title=f"Score Entered: {subj_name}",
@@ -645,15 +682,17 @@ def send_report_card_notifications(report_card, user, is_new=False, was_publishe
     try:
         from accounts.models import User as PortalUser, Notification
         notifications = []
-        
+        school_id = report_card.term.academic_year.school_id if (report_card.term_id and report_card.term.academic_year_id) else None
+
         # If it was just published
         if report_card.is_published and not was_published:
             student = report_card.student
             term_name = report_card.term.name
-            
+
             # Notify Student
             notifications.append(
                 Notification(
+                    school_id=school_id,
                     sender=user,
                     recipient=student,
                     title=f"Report Card Published: {term_name}",
@@ -662,12 +701,13 @@ def send_report_card_notifications(report_card, user, is_new=False, was_publishe
                     audience='selected'
                 )
             )
-            
+
             # Notify Parent
             if hasattr(student, 'student_profile') and student.student_profile.parent:
                 parent = student.student_profile.parent
                 notifications.append(
                     Notification(
+                        school_id=school_id,
                         sender=user,
                         recipient=parent,
                         title=f"Report Card Published: {student.first_name}",
@@ -676,17 +716,22 @@ def send_report_card_notifications(report_card, user, is_new=False, was_publishe
                         audience='selected'
                     )
                 )
-        
+
         # If a teacher added/updated comments (and it's not published yet)
         elif user.role == 'teacher':
-            # Notify Admins
+            # Notify Admins in the SAME school only
             admins = PortalUser.objects.filter(role='admin', is_active=True)
+            if school_id is not None:
+                admins = admins.filter(school_id=school_id)
+            else:
+                admins = admins.filter(school__isnull=True)
             student_name = report_card.student.full_name
             term_name = report_card.term.name
-            
+
             for admin in admins:
                 notifications.append(
                     Notification(
+                        school_id=school_id,
                         sender=user,
                         recipient=admin,
                         title=f"Report Submitted: {student_name}",
@@ -695,17 +740,18 @@ def send_report_card_notifications(report_card, user, is_new=False, was_publishe
                         audience='selected'
                     )
                 )
-                
+
         if notifications:
             Notification.objects.bulk_create(notifications)
-    except Exception as e:
-        print(f"Error dispatching report card notifications: {e}")
+    except Exception:
+        logger.exception("Error dispatching report card notifications for report %s", report_card.id)
 
 
-class ReportCardViewSet(viewsets.ModelViewSet):
+class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = ReportCard.objects.all()
     serializer_class = ReportCardSerializer
     permission_classes = [IsTeacherOrAdminWrite]
+    tenant_field = 'term__academic_year__school'
 
     def _assert_teacher_owns_student_class(self, user, student):
         if getattr(user, 'role', None) == 'admin' or user.is_staff:
@@ -734,7 +780,7 @@ class ReportCardViewSet(viewsets.ModelViewSet):
         if school_class_id:
             queryset = queryset.filter(student__student_profile__current_class_id=school_class_id)
             
-        term_id = resolve_term_id(self.request.query_params.get('term'))
+        term_id = resolve_term_id(self.request.query_params.get('term'), school=self.get_active_school())
         if term_id:
             queryset = queryset.filter(term_id=term_id)
 
@@ -761,15 +807,34 @@ class ReportCardViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def bulk_comment_and_publish(self, request):
-        if request.user.role != 'admin':
-            return Response({'error': 'Only admins can perform this action.'}, status=status.HTTP_403_FORBIDDEN)
+        can_publish = (
+            request.user.has_school_permission('reports.publish')
+            if hasattr(request.user, 'has_school_permission')
+            else (getattr(request.user, 'role', None) == 'admin' or request.user.is_staff)
+        )
+        if not can_publish:
+            return Response({'error': 'You do not have permission to publish report cards.'}, status=status.HTTP_403_FORBIDDEN)
 
         data = request.data
         records = data.get('records', [])  # list of {student_id, admin_remarks, is_published}
+        school = self.get_active_school()
+        from tenants.mixins import scope_qs_by_tenant
 
-        term_id = resolve_term_id(data.get('term'))
+        term_id = resolve_term_id(data.get('term'), school=school)
         if not term_id:
             return Response({'error': 'No current term configured.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if school and not scope_qs_by_tenant(Term.objects.filter(id=term_id), request, school, 'academic_year__school').exists():
+            return Response({'error': 'Term not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+
+        from accounts.models import User as PortalUser
+        student_ids = [r['student_id'] for r in records if r.get('student_id')]
+        valid_students_qs = PortalUser.objects.filter(id__in=student_ids, role='student')
+        if school:
+            valid_students_qs = scope_qs_by_tenant(valid_students_qs, request, school, 'school')
+        valid_student_ids = {str(u.id) for u in valid_students_qs}
+        if len(valid_student_ids) != len(set(str(sid) for sid in student_ids)):
+            return Response({'error': 'One or more students do not belong to this school.'}, status=status.HTTP_400_BAD_REQUEST)
 
         updated_count = 0
         for record in records:
@@ -795,7 +860,7 @@ class ReportCardViewSet(viewsets.ModelViewSet):
         return Response({'message': f'Successfully updated {updated_count} report cards.'})
 
 
-class LessonMaterialViewSet(viewsets.ModelViewSet):
+class LessonMaterialViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """CRUD for lesson notes/plans. Teachers own their materials;
        admins can view all and change status."""
 
@@ -804,6 +869,7 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
     ).all()
     serializer_class = LessonMaterialSerializer
     permission_classes = [IsTeacherOrAdminWrite]
+    tenant_field = 'school_class__school'
 
     def get_queryset(self):
         qs  = super().get_queryset()
@@ -846,9 +912,13 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
         return [MultiPartParser, FormParser, JSONParser]
 
     def perform_create(self, serializer):
+        school = self.get_active_school()
         term = serializer.validated_data.get('term')
         if not term:
-            term = Term.objects.filter(is_current=True).first()
+            term_qs = Term.objects.filter(is_current=True)
+            if school:
+                term_qs = term_qs.filter(academic_year__school=school)
+            term = term_qs.first()
         serializer.save(teacher=self.request.user, term=term)
 
     def perform_update(self, serializer):
@@ -872,10 +942,15 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['patch'], url_path='set-status')
     def set_status(self, request, pk=None):
-        """Admin-only: approve or reject a submitted material."""
-        if request.user.role != 'admin':
+        """Approve or reject a submitted material (requires academics.manage)."""
+        can_manage = (
+            request.user.has_school_permission('academics.manage')
+            if hasattr(request.user, 'has_school_permission')
+            else (getattr(request.user, 'role', None) == 'admin' or request.user.is_staff)
+        )
+        if not can_manage:
             return Response(
-                {'error': 'Only admins can approve or reject materials.'},
+                {'error': 'You do not have permission to approve or reject materials.'},
                 status=status.HTTP_403_FORBIDDEN
             )
         instance = self.get_object()
@@ -891,10 +966,11 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
-class SchoolEventViewSet(viewsets.ModelViewSet):
+class SchoolEventViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = SchoolEvent.objects.all()
     serializer_class = SchoolEventSerializer
     permission_classes = [IsAdminOrReadOnly]
+    tenant_field = 'term__academic_year__school'
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -904,8 +980,13 @@ class SchoolEventViewSet(viewsets.ModelViewSet):
         if user and user.role != 'admin':
             queryset = queryset.filter(is_published=True)
         
+        school = self.get_active_school()
         term_param = self.request.query_params.get('term')
-        term_id = resolve_term_id(term_param) if term_param else resolve_term_id('REPLACE_WITH_CURRENT_TERM_ID')
+        term_id = (
+            resolve_term_id(term_param, school=school)
+            if term_param
+            else resolve_term_id('REPLACE_WITH_CURRENT_TERM_ID', school=school)
+        )
         if term_id:
             queryset = queryset.filter(term_id=term_id)
                 
@@ -951,12 +1032,14 @@ class IsTeacherOrAdmin(BasePermission):
         )
 
 
-class BehaviorNoteViewSet(viewsets.ModelViewSet):
+class BehaviorNoteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    queryset = BehaviorNote.objects.select_related('student', 'teacher').all()
     serializer_class = BehaviorNoteSerializer
     permission_classes = [IsTeacherOrAdmin]
+    tenant_field = 'student__school'
 
     def get_queryset(self):
-        qs = BehaviorNote.objects.select_related('student', 'teacher')
+        qs = super().get_queryset()
         student_id = self.request.query_params.get('student')
         if student_id:
             qs = qs.filter(student_id=student_id)
@@ -966,6 +1049,10 @@ class BehaviorNoteViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        school = self.get_active_school()
+        student = serializer.validated_data.get('student')
+        if school and student and getattr(student, 'school_id', None) != school.id:
+            raise PermissionDenied("Student does not belong to your school.")
         serializer.save(teacher=self.request.user)
 
 
@@ -1008,5 +1095,5 @@ class ClassHistoryAccessViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         return qs.none()
 
     def perform_create(self, serializer):
-        school = getattr(self.request, 'tenant', None) or getattr(self.request.user, 'school', None)
+        school = self.get_active_school()
         serializer.save(enabled_by=self.request.user, school=school)

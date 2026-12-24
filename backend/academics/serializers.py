@@ -68,6 +68,11 @@ class TermSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {'start_date': f'Term dates must fall within {year.name} ({year.start_date} to {year.end_date}).'}
                 )
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        if year and user and user.is_authenticated and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            if year.school_id != user.school_id:
+                raise serializers.ValidationError({'academic_year': 'Academic year does not belong to your school.'})
         return attrs
 
 class ClassLevelSerializer(serializers.ModelSerializer):
@@ -154,6 +159,27 @@ class AssessmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Assessment
         fields = '__all__'
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        school_class = attrs.get('school_class', getattr(self.instance, 'school_class', None))
+        subject = attrs.get('subject', getattr(self.instance, 'subject', None))
+        term = attrs.get('term', getattr(self.instance, 'term', None))
+        assessment_type = attrs.get('assessment_type', getattr(self.instance, 'assessment_type', None))
+        expected_school_id = getattr(school_class, 'school_id', None)
+        if user and user.is_authenticated and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            expected_school_id = user.school_id
+            if school_class and school_class.school_id != expected_school_id:
+                raise serializers.ValidationError({'school_class': 'Class does not belong to your school.'})
+        if expected_school_id is not None:
+            if subject and subject.school_id != expected_school_id:
+                raise serializers.ValidationError({'subject': 'Subject does not belong to the same school.'})
+            if term and term.academic_year and term.academic_year.school_id != expected_school_id:
+                raise serializers.ValidationError({'term': 'Term does not belong to the same school.'})
+            if assessment_type and assessment_type.school_id is not None and assessment_type.school_id != expected_school_id:
+                raise serializers.ValidationError({'assessment_type': 'Assessment type does not belong to the same school.'})
+        return attrs
 
 class AssessmentNestedSerializer(serializers.ModelSerializer):
     assessment_type = AssessmentTypeSerializer(read_only=True)
@@ -252,13 +278,19 @@ class SchoolEventSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def get_timeline_status(self, obj):
-        return _compute_timeline_status(obj.start_date, obj.end_date)
+        return _compute_timeline_status(obj.date, obj.date)
 
     def validate(self, attrs):
-        start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
-        end = attrs.get('end_date', getattr(self.instance, 'end_date', None))
-        if start and end and end < start:
-            raise serializers.ValidationError({'end_date': 'Event end date cannot be earlier than start date.'})
+        start_time = attrs.get('start_time', getattr(self.instance, 'start_time', None))
+        end_time = attrs.get('end_time', getattr(self.instance, 'end_time', None))
+        if start_time and end_time and end_time < start_time:
+            raise serializers.ValidationError({'end_time': 'Event end time cannot be earlier than start time.'})
+        term = attrs.get('term', getattr(self.instance, 'term', None))
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        if term and user and user.is_authenticated and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            if term.academic_year and term.academic_year.school_id != user.school_id:
+                raise serializers.ValidationError({'term': 'Term does not belong to your school.'})
         return attrs
 
 

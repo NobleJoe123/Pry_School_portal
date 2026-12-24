@@ -350,29 +350,39 @@ class CreateStudentSerializer(serializers.Serializer):
             raise serializers.ValidationError("This admission number already exists")
         return value
     
+    def _get_school(self):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        if user and user.is_authenticated and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            return user.school
+        return getattr(request, 'tenant', None) if request else None
+
     def validate_parent_id(self, value):
         if value:
-            try:
-                User.objects.get(id=value, role='parent')
-            except User.DoesNotExist:
-                raise serializers.ValidationError("Parent with this ID does not exist.")
+            school = self._get_school()
+            qs = User.objects.filter(id=value, role='parent')
+            if school:
+                qs = qs.filter(school=school)
+            if not qs.exists():
+                raise serializers.ValidationError("Parent with this ID does not exist in this school.")
         return value
-    
+
 
     @transaction.atomic
     def create(self, validated_data):
-        import secrets
-        import string
-        
+        school = self._get_school()
         password = validated_data.pop('password', None)
         self.context['generated_password'] = password
-        
+
         profile_photo = validated_data.pop('profile_photo', None)
         current_class_name = validated_data.pop('current_class', '')
         school_class = None
         if current_class_name:
             from academics.models import SchoolClass
-            school_class = SchoolClass.objects.filter(name__iexact=current_class_name).first()
+            cls_qs = SchoolClass.objects.filter(name__iexact=current_class_name)
+            if school:
+                cls_qs = cls_qs.filter(school=school)
+            school_class = cls_qs.first()
 
         # Auto-generate admission number if not provided
         import uuid as _uuid
@@ -394,16 +404,20 @@ class CreateStudentSerializer(serializers.Serializer):
             'medical_conditions': validated_data.pop('medical_conditions', ''),
             'status': validated_data.pop('status', 'active'),
         }
-        
+
         parent_id = validated_data.pop('parent_id', None)
         parent = None
         if parent_id:
-            parent = User.objects.get(id=parent_id)
-        
+            p_qs = User.objects.filter(id=parent_id, role='parent')
+            if school:
+                p_qs = p_qs.filter(school=school)
+            parent = p_qs.first()
+
         user = User.objects.create_user(
             **validated_data,
             password=password,
             role='student',
+            school=school,
         )
         if profile_photo:
             user.profile_photo = profile_photo
@@ -466,15 +480,23 @@ class UpdateStudentSerializer(serializers.Serializer):
             current_class_name = validated_data['current_class']
             if current_class_name:
                 from academics.models import SchoolClass
-                school_class = SchoolClass.objects.filter(name__iexact=current_class_name).first()
-                profile.current_class = school_class
+                cls_qs = SchoolClass.objects.filter(name__iexact=current_class_name)
+                if instance.school_id:
+                    cls_qs = cls_qs.filter(school_id=instance.school_id)
+                profile.current_class = cls_qs.first()
             else:
                 profile.current_class = None
-        
+
         if 'parent_id' in validated_data:
             parent_id = validated_data['parent_id']
             if parent_id:
-                profile.parent = User.objects.get(id=parent_id, role='parent')
+                p_qs = User.objects.filter(id=parent_id, role='parent')
+                if instance.school_id:
+                    p_qs = p_qs.filter(school_id=instance.school_id)
+                parent_obj = p_qs.first()
+                if not parent_obj:
+                    raise serializers.ValidationError({'parent_id': 'Parent not found in this school.'})
+                profile.parent = parent_obj
             else:
                 profile.parent = None
                 
@@ -582,50 +604,63 @@ class CreateTeacherSerializer(serializers.Serializer):
     
     @transaction.atomic
     def create(self, validated_data):
-        password = validated_data.pop('password', 'password123')
+        import secrets
+        import string
+        request = self.context.get('request')
+        req_user = getattr(request, 'user', None) if request else None
+        school = (
+            req_user.school
+            if (req_user and req_user.is_authenticated and getattr(req_user, 'school_id', None) and not (getattr(req_user, 'is_platform_admin', False) or req_user.is_superuser))
+            else (getattr(request, 'tenant', None) if request else None)
+        )
+
+        password = validated_data.pop('password', None)
+        if not password:
+            alphabet = string.ascii_letters + string.digits
+            password = ''.join(secrets.choice(alphabet) for _ in range(16))
         profile_photo = validated_data.pop('profile_photo', None)
-        
+
         profile_fields = {
             'staff_id': validated_data.pop('staff_id'),
             'employment_status': validated_data.pop('employment_status', 'full_time'),
             'date_of_joining': validated_data.pop('date_of_joining', None),
             'highest_qualification': validated_data.pop('highest_qualification', ''),
             'specialization': validated_data.pop('specialization', ''),
-            'years_of_experience': validated_data.pop('years_of_experience', 0),   
+            'years_of_experience': validated_data.pop('years_of_experience', 0),
             'subjects_taught': validated_data.pop('subjects_taught', ''),
             'monthly_salary': validated_data.pop('monthly_salary', None),
             'is_class_teacher': validated_data.pop('is_class_teacher', False),
             'emergency_contact_name': validated_data.pop('emergency_contact_name', ''),
             'emergency_contact_phone': validated_data.pop('emergency_contact_phone', ''),
         }
-        
+
         assigned_class_name = validated_data.pop('assigned_class', '')
-        
+
         user = User.objects.create_user(
             **validated_data,
             password=password,
-            role='teacher'
+            role='teacher',
+            school=school,
         )
         if profile_photo:
             user.profile_photo = profile_photo
             user.save(update_fields=['profile_photo'])
-        
-        
+
         TeacherProfile.objects.create(
             user=user,
             **profile_fields
         )
-        
+
         if assigned_class_name:
             from academics.models import SchoolClass
-            try:
-                school_class = SchoolClass.objects.filter(name=assigned_class_name).first()
-                if school_class:
-                    school_class.teacher = user
-                    school_class.save()
-            except Exception:
-                pass
-                
+            cls_qs = SchoolClass.objects.filter(name=assigned_class_name)
+            if school:
+                cls_qs = cls_qs.filter(school=school)
+            school_class = cls_qs.first()
+            if school_class:
+                school_class.teacher = user
+                school_class.save()
+
         return user
 
 
@@ -683,7 +718,10 @@ class UpdateTeacherSerializer(serializers.Serializer):
             SchoolClass.objects.filter(teacher=instance).update(teacher=None)
             
             if assigned_class_name:
-                school_class = SchoolClass.objects.filter(name__iexact=assigned_class_name).first()
+                cls_qs = SchoolClass.objects.filter(name__iexact=assigned_class_name)
+                if instance.school_id:
+                    cls_qs = cls_qs.filter(school_id=instance.school_id)
+                school_class = cls_qs.first()
                 if school_class:
                     school_class.teacher = instance
                     school_class.save()
@@ -750,6 +788,14 @@ class CreateParentSerializer(serializers.Serializer):
             'alternate_phone': validated_data.pop('alternate_phone', ''),
         }
         
+        request = self.context.get('request')
+        req_user = getattr(request, 'user', None) if request else None
+        school = (
+            req_user.school
+            if (req_user and req_user.is_authenticated and getattr(req_user, 'school_id', None) and not (getattr(req_user, 'is_platform_admin', False) or req_user.is_superuser))
+            else (getattr(request, 'tenant', None) if request else None)
+        )
+
         user_fields = {
             'email': validated_data['email'],
             'username': validated_data['username'],
@@ -759,20 +805,24 @@ class CreateParentSerializer(serializers.Serializer):
             'date_of_birth': validated_data.get('date_of_birth'),
             'address': validated_data.get('address', ''),
             'role': 'parent',
+            'school': school,
         }
-        
+
         user = User.objects.create_user(**user_fields, password=password)
         if profile_photo:
             user.profile_photo = profile_photo
             user.save(update_fields=['profile_photo'])
-        
+
         ParentProfile.objects.create(
             user=user,
             **profile_fields
         )
-        
+
         if student_ids:
-            StudentProfile.objects.filter(user_id__in=student_ids).update(parent=user)
+            sp_qs = StudentProfile.objects.filter(user_id__in=student_ids)
+            if school:
+                sp_qs = sp_qs.filter(user__school=school)
+            sp_qs.update(parent=user)
             
         return user
 
@@ -825,10 +875,16 @@ class UpdateParentSerializer(serializers.Serializer):
         
         if 'student_ids' in validated_data:
             student_ids = validated_data['student_ids']
-            # Unlink previous students
-            StudentProfile.objects.filter(parent=instance).update(parent=None)
+            # Unlink previous students within the same school
+            prev_qs = StudentProfile.objects.filter(parent=instance)
+            if instance.school_id:
+                prev_qs = prev_qs.filter(user__school_id=instance.school_id)
+            prev_qs.update(parent=None)
             if student_ids:
-                StudentProfile.objects.filter(user_id__in=student_ids).update(parent=instance)
+                next_qs = StudentProfile.objects.filter(user_id__in=student_ids)
+                if instance.school_id:
+                    next_qs = next_qs.filter(user__school_id=instance.school_id)
+                next_qs.update(parent=instance)
                 
         return instance
 
@@ -912,8 +968,14 @@ class NotificationCreateSerializer(serializers.Serializer):
 
     def create(self, validated_data):
         request = self.context['request']
+        sender = request.user
         audience = validated_data.get('audience', 'selected')
         recipient_ids = validated_data.get('recipient_ids', [])
+        school = (
+            sender.school
+            if (getattr(sender, 'school_id', None) and not (getattr(sender, 'is_platform_admin', False) or sender.is_superuser))
+            else getattr(request, 'tenant', None)
+        )
 
         if audience == 'all_teachers':
             recipients = User.objects.filter(role='teacher', is_active=True)
@@ -926,16 +988,22 @@ class NotificationCreateSerializer(serializers.Serializer):
         else:
             recipients = User.objects.filter(id__in=recipient_ids, is_active=True)
 
+        if school is not None:
+            recipients = recipients.filter(school=school)
+        else:
+            recipients = recipients.filter(school__isnull=True)
+
         notifications = [
             Notification(
-                sender=request.user,
+                school=school,
+                sender=sender,
                 recipient=recipient,
                 title=validated_data['title'],
                 message=validated_data['message'],
                 category=validated_data.get('category', 'general'),
                 audience=audience
             )
-            for recipient in recipients.exclude(id=request.user.id)
+            for recipient in recipients.exclude(id=sender.id)
         ]
         return Notification.objects.bulk_create(notifications)
 

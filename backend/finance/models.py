@@ -189,6 +189,15 @@ class PaymentRecord(models.Model):
     rejected_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True, null=True, help_text='Admin notes for confirmation or rejection reason.')
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transaction_id'],
+                condition=models.Q(transaction_id__isnull=False) & ~models.Q(transaction_id=''),
+                name='uniq_paymentrecord_transaction_id_nonempty',
+            ),
+        ]
+
     def __str__(self):
         if self.is_rejected:
             label = 'rejected'
@@ -226,6 +235,13 @@ class Payroll(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(
+        'tenants.School',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='payrolls',
+    )
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
@@ -318,7 +334,7 @@ class Payroll(models.Model):
 
 class PayrollAuditLog(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    payroll = models.ForeignKey(Payroll, on_delete=models.CASCADE, related_name='audit_logs')
+    payroll = models.ForeignKey(Payroll, on_delete=models.PROTECT, related_name='audit_logs')
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     action = models.CharField(max_length=80)
     previous_value = models.JSONField(blank=True, null=True)

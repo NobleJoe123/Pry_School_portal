@@ -26,7 +26,7 @@ from .serializers import (
     NotificationSerializer, NotificationCreateSerializer
 )
 
-from .permissions import IsAdminOrReadOnly
+from .permissions import IsAdmin, IsAdminOrReadOnly
 from .tasks import dispatch_portal_email
 
 
@@ -124,7 +124,12 @@ class LoginView(APIView):
             )
 
         portal = (request.data.get('portal') or '').strip().lower()
-        is_admin_account = user.role == 'admin' or user.is_superuser
+        is_admin_account = (
+            user.role == 'admin'
+            or user.is_superuser
+            or user.is_staff
+            or getattr(user, 'is_platform_admin', False)
+        )
         if portal == 'user' and is_admin_account:
             return Response(
                 {'error': 'Invalid credentials'},
@@ -143,8 +148,11 @@ class LoginView(APIView):
         # Update last login
         user.last_login = timezone.now()
         user.save(update_fields=['last_login'])
-        
+
+        # Ensure AuditLogMiddleware records the authenticated user on LOGIN
         request.user = user
+        if hasattr(request, '_request'):
+            request._request.user = user
 
         response = Response({
             'user': UserSerializer(user, context={'request': request}).data,
@@ -185,44 +193,48 @@ class LogoutView(APIView):
     
 
 class TokenRefreshCookieView(APIView):
-    """"
+    """
     POST /api/auth/token/refresh/
-    Refresh JWT token
+    Refresh JWT access token with proper rotation and blacklisting of the old refresh token.
     """
     permission_classes = [AllowAny]
-    
+    throttle_classes = [LoginThrottle]
+
     def post(self, request):
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
-        
-        
+
         if not refresh_token:
             return Response(
-                {'error': 'No refresh token found. Please log in again. '},
+                {'error': 'No refresh token found. Please log in again.'},
                 status=status.HTTP_401_UNAUTHORIZED
             )
-        
-      
-        
+
         try:
-            refresh = RefreshToken(refresh_token)
-            access = str(refresh.access_token)
-            
+            old_refresh = RefreshToken(refresh_token)
+            user_id = old_refresh.get('user_id')
+            user = User.objects.filter(id=user_id, is_active=True).first()
+            if not user:
+                raise TokenError('User not found or inactive.')
+
+            # Blacklist the consumed refresh token so replay is impossible
+            old_refresh.blacklist()
+
+            new_refresh = RefreshToken.for_user(user)
+            access = str(new_refresh.access_token)
+
             response = Response(
                 {'access_token': access},
                 status=status.HTTP_200_OK
             )
-            
-            refresh.set_jti()
-            refresh.set_exp()
-            response.set_cookie(key="refresh_token", value=str(refresh), **COOKIE_SETTINGS)
+            response.set_cookie(key=REFRESH_COOKIE_NAME, value=str(new_refresh), **COOKIE_SETTINGS)
             return response
-        
+
         except TokenError:
             response = Response(
-                {'error': 'Refresh token is invalid or expired. Please log in again'},
+                {'error': 'Refresh token is invalid or expired. Please log in again.'},
                 status=status.HTTP_401_UNAUTHORIZED
             )
-            response.delete_cookie(REFRESH_COOKIE_NAME, path='/')
+            response.delete_cookie(REFRESH_COOKIE_NAME, path='/', samesite='Lax')
             return response
 
 
@@ -241,11 +253,11 @@ class UserProfileView(APIView):
         # Add role-specific profile data
         profile_data = None
         if hasattr(user, 'student_profile'):
-            profile_data = StudentProfileSerializer(user.student_profile).data
+            profile_data = StudentProfileSerializer(user.student_profile, context={'request': request}).data
         elif hasattr(user, 'teacher_profile'):
-            profile_data = TeacherProfileSerializer(user.teacher_profile).data
+            profile_data = TeacherProfileSerializer(user.teacher_profile, context={'request': request}).data
         elif hasattr(user, 'parent_profile'):
-            profile_data = ParentProfileSerializer(user.parent_profile).data
+            profile_data = ParentProfileSerializer(user.parent_profile, context={'request': request}).data
         
         return Response({
             'user': user_data,
@@ -287,7 +299,15 @@ class ChangePasswordView(APIView):
             user = request.user
             user.set_password(serializer.validated_data['new_password'])
             user.save()
-            
+
+            # Revoke all existing refresh tokens for this user
+            try:
+                from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+                for tok in OutstandingToken.objects.filter(user=user):
+                    BlacklistedToken.objects.get_or_create(token=tok)
+            except Exception:
+                pass
+
             return Response({
                 'message': 'Password changed successfully!'
             }, status=status.HTTP_200_OK)
@@ -375,8 +395,9 @@ class ForgotPasswordView(APIView):
         # Invalidate any old tokens for this user
         PasswordResetToken.objects.filter(user=user, is_used=False).update(is_used=True)
 
-        # Generate a new 6-digit OTP
-        otp = f"{random.randint(100000, 999999)}"
+        # Generate a new 6-digit CSPRNG OTP
+        import secrets
+        otp = f"{secrets.randbelow(900000) + 100000}"
         PasswordResetToken.objects.create(user=user, token=otp)
 
         # Send email asynchronously via Celery (with synchronous fallback)
@@ -429,10 +450,15 @@ class ResetPasswordView(APIView):
             return Response({'error': 'Invalid or expired reset code.'}, status=status.HTTP_400_BAD_REQUEST)
 
         reset_token = PasswordResetToken.objects.filter(
-            user=user, token=token, is_used=False
+            user=user, is_used=False
         ).order_by('-created_at').first()
 
-        if not reset_token or not reset_token.is_valid():
+        import hmac
+        if (
+            not reset_token
+            or not reset_token.is_valid()
+            or not hmac.compare_digest(str(reset_token.token), str(token))
+        ):
             return Response(
                 {'error': 'Invalid or expired reset code. Please request a new one.'},
                 status=status.HTTP_400_BAD_REQUEST
@@ -447,6 +473,14 @@ class ResetPasswordView(APIView):
         user.save()
         reset_token.is_used = True
         reset_token.save(update_fields=['is_used'])
+
+        # Revoke all existing refresh tokens for this user after password reset
+        try:
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+            for tok in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=tok)
+        except Exception:
+            pass
 
         return Response({
             'message': 'Password reset successfully! You can now log in.'
@@ -616,6 +650,31 @@ class StudentViewSet(viewsets.ModelViewSet):
     
 # TEACHER MANAGEMENT VIEWS
 
+def _get_active_school_for_view(request):
+    user = getattr(request, 'user', None)
+    if user and getattr(user, 'is_authenticated', False):
+        if getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+            return user.school
+    return getattr(request, 'tenant', None)
+
+
+def _scope_users_to_school(qs, request):
+    user = getattr(request, 'user', None)
+    if user and getattr(user, 'school_id', None) and not (getattr(user, 'is_platform_admin', False) or user.is_superuser):
+        return qs.filter(school_id=user.school_id)
+    explicit_header = bool(
+        request.headers.get('X-School-Slug')
+        or request.headers.get('X-Tenant-Slug')
+        or request.GET.get('school')
+    )
+    tenant = getattr(request, 'tenant', None)
+    if explicit_header:
+        return qs.filter(school=tenant) if tenant else qs.none()
+    if tenant:
+        return qs.filter(Q(school=tenant) | Q(school__isnull=True))
+    return qs
+
+
 class TeacherViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing teachers
@@ -625,13 +684,16 @@ class TeacherViewSet(viewsets.ModelViewSet):
     search_fields = ['first_name', 'last_name', 'email', 'teacher_profile__staff_id']
     ordering_fields = ['date_joined', 'first_name', 'last_name']
     ordering = ['-date_joined']
-    
+
     def get_queryset(self):
         user = self.request.user
         if not user or not user.is_authenticated:
             return User.objects.none()
 
-        queryset = User.objects.filter(role='teacher').select_related('teacher_profile')
+        queryset = _scope_users_to_school(
+            User.objects.filter(role='teacher').select_related('teacher_profile'),
+            self.request,
+        )
 
         if user.role == 'admin' or user.is_staff or user.is_superuser:
             pass  # Admin sees all teachers
@@ -729,15 +791,18 @@ class ParentViewSet(viewsets.ModelViewSet):
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ['first_name', 'last_name', 'email', 'phone']
     ordering = ['-date_joined']
-    
+
     def get_queryset(self):
         user = self.request.user
         if not user or not user.is_authenticated:
             return User.objects.none()
 
-        queryset = User.objects.filter(role='parent').select_related(
-            'parent_profile'
-        ).prefetch_related('children', 'children__user', 'children__current_class')
+        queryset = _scope_users_to_school(
+            User.objects.filter(role='parent').select_related(
+                'parent_profile'
+            ).prefetch_related('children', 'children__user', 'children__current_class'),
+            self.request,
+        )
 
         if user.role == 'admin' or user.is_staff or user.is_superuser:
             return queryset
@@ -816,15 +881,20 @@ class ParentViewSet(viewsets.ModelViewSet):
             return Response({'error': 'No admission numbers provided'}, status=status.HTTP_400_BAD_REQUEST)
         
         user = request.user
+        active_school = _get_active_school_for_view(request)
+        from tenants.mixins import scope_qs_by_tenant
         target_id = pk or request.data.get('parent_id')
         if target_id and user.role == 'admin':
-            target_parent = User.objects.filter(id=target_id, role='parent').first()
+            parent_qs = User.objects.filter(id=target_id, role='parent')
+            if active_school:
+                parent_qs = scope_qs_by_tenant(parent_qs, request, active_school, 'school')
+            target_parent = parent_qs.first()
             if not target_parent:
                 return Response({'error': 'Parent user not found'}, status=status.HTTP_404_NOT_FOUND)
         elif user.role == 'parent':
             target_parent = user
         elif user.role == 'admin':
-            target_parent = user
+            return Response({'error': 'parent_id is required for admin linking.'}, status=status.HTTP_400_BAD_REQUEST)
         else:
             return Response({'error': 'Only parents or admins can link students'}, status=status.HTTP_403_FORBIDDEN)
             
@@ -844,7 +914,10 @@ class ParentViewSet(viewsets.ModelViewSet):
         from finance.services import bill_student_for_active_term
         for adm in admission_numbers:
             try:
-                student_profile = StudentProfile.objects.get(admission_number__iexact=adm)
+                sp_qs = StudentProfile.objects.filter(admission_number__iexact=adm)
+                if active_school:
+                    sp_qs = scope_qs_by_tenant(sp_qs, request, active_school, 'user__school')
+                student_profile = sp_qs.get()
                 if user.role == 'parent':
                     if student_profile.parent_id and student_profile.parent_id != target_parent.id:
                         rejected.append({'admission_number': adm, 'reason': 'Already linked to another parent account.'})
@@ -889,42 +962,47 @@ class ParentViewSet(viewsets.ModelViewSet):
 # DASHBOARD VIEWS
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsAdminUser])
+@permission_classes([IsAuthenticated, IsAdmin])
 def dashboard_stats(request):
     """
     GET /api/dashboard/stats/
-    Primary School Operations Center – comprehensive stats for admin dashboard
+    Primary School Operations Center – tenant-scoped stats for admin dashboard
     """
     from academics.models import SchoolClass, Term
     from django.db.models import Sum, Q
 
     today = timezone.now().date()
+    school = _get_active_school_for_view(request)
+    user_scope = {'school': school} if school else {}
+    sp_scope = {'user__school': school} if school else {}
+    class_scope = {'school': school} if school else {}
+    enrol_scope = {'school': school} if school else {}
 
     # ── Core Counts ─────────────────────────────────────────────────────────
-    total_pupils = User.objects.filter(role='student', is_active=True).count()
-    total_teachers = User.objects.filter(role='teacher', is_active=True).count()
-    total_parents = User.objects.filter(role='parent', is_active=True).count()
+    total_pupils = User.objects.filter(role='student', is_active=True, **user_scope).count()
+    total_teachers = User.objects.filter(role='teacher', is_active=True, **user_scope).count()
+    total_parents = User.objects.filter(role='parent', is_active=True, **user_scope).count()
 
     # Active classes (have at least one student assigned)
-    active_classes = SchoolClass.objects.annotate(
+    active_classes = SchoolClass.objects.filter(**class_scope).annotate(
         pupil_count=Count('students')
     ).filter(pupil_count__gt=0).count()
 
-    total_classes = SchoolClass.objects.count()
+    total_classes = SchoolClass.objects.filter(**class_scope).count()
 
     # New admissions this week
     week_ago = timezone.now() - timedelta(days=7)
     new_admissions = StudentProfile.objects.filter(
-        admission_date__gte=week_ago
+        admission_date__gte=week_ago, **sp_scope
     ).count()
 
     # Pending enrollment requests
-    pending_enrollments = EnrollmentRequest.objects.filter(status='pending').count()
+    pending_enrollments = EnrollmentRequest.objects.filter(status='pending', **enrol_scope).count()
 
     # ── Attendance (today) ───────────────────────────────────────────────────
     try:
         from attendance.models import StudentAttendance
-        todays_attendance = StudentAttendance.objects.filter(date=today)
+        todays_attendance = StudentAttendance.objects.filter(date=today, **class_scope)
         attendance_present = todays_attendance.filter(status='present').count()
         attendance_absent = todays_attendance.filter(status='absent').count()
         attendance_late = todays_attendance.filter(status='late').count()
@@ -942,17 +1020,19 @@ def dashboard_stats(request):
         import logging
         logger = logging.getLogger(__name__)
 
-        outstanding_fees_count = StudentFee.objects.filter(status__in=['outstanding', 'partial']).count()
+        fee_base = StudentFee.objects.filter(**class_scope)
+        outstanding_fees_count = fee_base.filter(status__in=['outstanding', 'partial']).count()
 
         # PaymentRecord.date is a DateTimeField – use __date to compare with a date object
-        total_collected_today = PaymentRecord.objects.filter(
-            date__date=today
-        ).aggregate(total=Sum('amount'))['total'] or 0
+        pay_qs = PaymentRecord.objects.filter(date__date=today)
+        if school:
+            pay_qs = pay_qs.filter(student_fee__school=school)
+        total_collected_today = pay_qs.aggregate(total=Sum('amount'))['total'] or 0
 
         # balance is a @property, not a DB column.  Annotate it so the ORM can
         # include it in .values() without raising a FieldError.
         fee_defaulters = (
-            StudentFee.objects
+            fee_base
             .filter(status='outstanding')
             .select_related('student__student_profile', 'fee_type')
             .annotate(
@@ -988,7 +1068,10 @@ def dashboard_stats(request):
     # ── Current Term ─────────────────────────────────────────────────────────
     current_term_data = None
     try:
-        current_term = Term.objects.filter(is_current=True).select_related('academic_year').first()
+        term_qs = Term.objects.filter(is_current=True)
+        if school:
+            term_qs = term_qs.filter(academic_year__school=school)
+        current_term = term_qs.select_related('academic_year').first()
         if current_term:
             current_term_data = {
                 'id': str(current_term.id),
@@ -1002,7 +1085,7 @@ def dashboard_stats(request):
 
     # ── Students by Class ────────────────────────────────────────────────────
     students_by_class = list(
-        StudentProfile.objects.exclude(current_class=None).values('current_class__name').annotate(
+        StudentProfile.objects.filter(**sp_scope).exclude(current_class=None).values('current_class__name').annotate(
             count=Count('id')
         ).order_by('current_class__name')
     )
@@ -1013,18 +1096,13 @@ def dashboard_stats(request):
     # ── Class Overview (for operations widget) ───────────────────────────────
     classes_overview = []
     try:
-        for sc in SchoolClass.objects.select_related('level').prefetch_related('students')[:12]:
+        for sc in SchoolClass.objects.filter(**class_scope).select_related('level').prefetch_related('students')[:12]:
             pupil_count = sc.students.filter(status='active').count()
             teacher_name = None
-            try:
-                from accounts.models import TeacherProfile as TP
-                tp = TP.objects.filter(user__role='teacher').first()
-                if sc.teacher_id:
-                    teacher_name = User.objects.filter(id=sc.teacher_id).values_list('first_name', 'last_name').first()
-                    if teacher_name:
-                        teacher_name = f"{teacher_name[0]} {teacher_name[1]}"
-            except Exception:
-                pass
+            if sc.teacher_id:
+                tn = User.objects.filter(id=sc.teacher_id).values_list('first_name', 'last_name').first()
+                if tn:
+                    teacher_name = f"{tn[0]} {tn[1]}"
             classes_overview.append({
                 'id': str(sc.id),
                 'name': sc.name,
@@ -1038,7 +1116,7 @@ def dashboard_stats(request):
     # ── Recent Activity Feed ─────────────────────────────────────────────────
     activity_feed = []
     try:
-        recent_admissions = StudentProfile.objects.select_related('user').order_by('-admission_date')[:5]
+        recent_admissions = StudentProfile.objects.filter(**sp_scope).select_related('user').order_by('-admission_date')[:5]
         for sp in recent_admissions:
             activity_feed.append({
                 'type': 'admission',
@@ -1048,7 +1126,7 @@ def dashboard_stats(request):
                 'color': 'emerald',
             })
         recent_enrollments = EnrollmentRequest.objects.filter(
-            status='pending'
+            status='pending', **enrol_scope
         ).order_by('-created_at')[:3]
         for er in recent_enrollments:
             activity_feed.append({
@@ -1074,7 +1152,7 @@ def dashboard_stats(request):
         'pending_enrollments': pending_enrollments,
         # Backwards compat aliases
         'total_students': total_pupils,
-        'active_students': StudentProfile.objects.filter(status='active').count(),
+        'active_students': StudentProfile.objects.filter(status='active', **sp_scope).count(),
 
         # Attendance
         'attendance_today': {
@@ -1181,14 +1259,19 @@ def parent_complete_profile(request):
         print(f"Error saving parent profile completion: {e}")
         return Response({'error': f'Failed to save profile: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    # Notify admins
+    # Notify admins in the same school
     try:
         from accounts.models import Notification
         admins = User.objects.filter(role='admin', is_active=True)
+        if getattr(user, 'school_id', None):
+            admins = admins.filter(school_id=user.school_id)
+        else:
+            admins = admins.filter(school__isnull=True)
         notifications = []
         for admin in admins:
             notifications.append(
                 Notification(
+                    school_id=user.school_id,
                     sender=user,
                     recipient=admin,
                     title="Profile Completed: Parent",
@@ -1233,7 +1316,7 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'create':
             return [AllowAny()]
-        return [IsAuthenticated(), IsAdminUser()]
+        return [IsAuthenticated(), IsAdmin()]
 
     def get_throttles(self):
         if self.action == 'create':
@@ -1304,14 +1387,19 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         except Exception as mail_err:
             print(f"Error sending admission exam schedule email: {mail_err}")
         
-        # Notify all admins of the new request!
+        # Notify all admins of this school of the new request
         try:
             from accounts.models import User, Notification
             admins = User.objects.filter(role='admin', is_active=True)
+            if school:
+                admins = admins.filter(school=school)
+            else:
+                admins = admins.filter(school__isnull=True)
             notifications = []
             for admin in admins:
                 notifications.append(
                     Notification(
+                        school=school,
                         sender=None,
                         recipient=admin,
                         title="New Enrollment Request",
@@ -1334,6 +1422,10 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         enrollment = self.get_object()
         if enrollment.status != 'pending':
             return Response({'error': 'Can only approve pending requests.'}, status=400)
+
+        # Require enrollments.approve RBAC permission if school role is assigned
+        if hasattr(request.user, 'has_school_permission') and not request.user.has_school_permission('enrollments.approve'):
+            return Response({'error': 'You do not have permission to approve enrollments.'}, status=status.HTTP_403_FORBIDDEN)
 
         if User.objects.filter(email__iexact=enrollment.parent_email).exists():
             return Response(
@@ -1358,6 +1450,7 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             with transaction.atomic():
                 # 1. Create Parent User with temporary credentials (must complete setup on first login)
                 parent_user = User(
+                    school=enrollment.school,
                     email=enrollment.parent_email,
                     username=temp_username,
                     first_name=enrollment.parent_first_name,
@@ -1401,6 +1494,7 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                             dob_val = None
 
                     student_user = User.objects.create_user(
+                        school=enrollment.school,
                         email=s_email,
                         username=s_username,
                         password=None,
@@ -1411,21 +1505,25 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                         address=enrollment.parent_address, # Shared address
                         role='student'
                     )
-                    student_user.set_password(admission_number)
-                    
+                    # Do not set student password to predictable admission number
+                    student_user.set_unusable_password()
+
                     base64_photo = student_data.get('profile_photo')
                     if base64_photo:
                         student_photo_file = get_file_from_base64(base64_photo, f"student_{admission_number}.jpg")
                         if student_photo_file:
                             student_user.profile_photo = student_photo_file
-                    
+
                     student_user.save(update_fields=['password', 'profile_photo'] if base64_photo else ['password'])
 
-                    # Find class if specified
+                    # Find class if specified, scoped to enrollment.school
                     school_class = None
                     class_name = student_data.get('class')
                     if class_name:
-                        school_class = SchoolClass.objects.filter(name__icontains=class_name).first()
+                        cls_qs = SchoolClass.objects.filter(name__icontains=class_name)
+                        if enrollment.school_id:
+                            cls_qs = cls_qs.filter(school_id=enrollment.school_id)
+                        school_class = cls_qs.first()
 
                     student_profile = StudentProfile.objects.create(
                         user=student_user,
@@ -1466,6 +1564,7 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 try:
                     from accounts.models import Notification
                     Notification.objects.create(
+                        school=enrollment.school,
                         sender=request.user,
                         recipient=parent_user,
                         title="Enrollment Approved",
@@ -1504,21 +1603,7 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 except Exception as mail_err:
                     print(f"Error sending enrollment approval email: {mail_err}")
 
-                # Print temporary credentials & admission numbers to terminal for local development
-                print("\n" + "="*70)
-                print(f"ENROLLMENT APPROVED")
-                print(f"Parent Email: {parent_user.email}")
-                print(f"Temporary Username: {temp_username}")
-                print(f"Temporary Password: {temp_password}")
-                print(f"Login URL: {login_url}")
-                print(f"Parent Name: {parent_user.full_name}")
-                print(f"Approval Date: {enrollment.approval_date.strftime('%Y-%m-%d %H:%M:%S')}")
-                print("-"*70)
-                for idx, student in enumerate(created_students, 1):
-                    print(f"Student {idx}: {student['student_name']}")
-                    print(f"  Admission Number: {student['admission_number']} (PIN: {student['linking_pin']})")
-                print("="*70 + "\n")
-
+                # Return temporary credentials for admin delivery (do not log plaintext secrets)
                 return Response({
                     'message': 'Enrollment approved.',
                     'parent_email': parent_user.email,
@@ -1527,8 +1612,10 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                     'login_url': login_url,
                     'students': created_students
                 })
-        except Exception as e:
-            return Response({'error': str(e)}, status=500)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception('Enrollment approval failed for %s', pk)
+            return Response({'error': 'Failed to approve enrollment request.'}, status=500)
 
     @action(detail=True, methods=['post'])
     def deny(self, request, pk=None):
@@ -1606,7 +1693,11 @@ def get_student_by_admission_number(request):
         )
 
     try:
-        student_profile = StudentProfile.objects.select_related('user', 'current_class').get(
+        active_school = _get_active_school_for_view(request)
+        sp_qs = StudentProfile.objects.select_related('user', 'current_class')
+        if active_school:
+            sp_qs = sp_qs.filter(user__school=active_school)
+        student_profile = sp_qs.get(
             admission_number__iexact=admission_number
         )
 
@@ -1639,13 +1730,16 @@ def get_student_by_admission_number(request):
         )
 
 
-class NotificationViewSet(viewsets.ModelViewSet):
+class NotificationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = NotificationSerializer
     permission_classes = [IsAuthenticated]
+    tenant_field = 'school'
 
     def get_queryset(self):
         user = self.request.user
-        queryset = Notification.objects.select_related('sender', 'recipient')
+        queryset = self.filter_queryset_by_tenant(
+            Notification.objects.select_related('sender', 'recipient')
+        )
         if user.role == 'admin':
             scope = self.request.query_params.get('scope')
             if scope == 'sent':
@@ -1658,8 +1752,13 @@ class NotificationViewSet(viewsets.ModelViewSet):
         return NotificationSerializer
 
     def create(self, request, *args, **kwargs):
-        if request.user.role != 'admin':
-            return Response({'error': 'Only admins can send notifications.'}, status=status.HTTP_403_FORBIDDEN)
+        can_send = (
+            request.user.has_school_permission('communications.send')
+            if hasattr(request.user, 'has_school_permission')
+            else (getattr(request.user, 'role', None) == 'admin' or request.user.is_staff)
+        )
+        if not can_send:
+            return Response({'error': 'You do not have permission to send notifications.'}, status=status.HTTP_403_FORBIDDEN)
         serializer = self.get_serializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         notifications = serializer.save()
@@ -1689,20 +1788,23 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
 # ─── Support Ticket ViewSet ────────────────────────────────────────────────────
 
-class SupportTicketViewSet(viewsets.ModelViewSet):
+class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """
     Parents can create / view / reply to their own tickets.
-    Admin / staff can list all tickets, reply, and change status/priority.
+    Admin / staff can list all tickets in their school, reply, and change status/priority.
     """
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     pagination_class = None
+    tenant_field = 'school'
 
     def get_queryset(self):
         user = self.request.user
         if not user or not user.is_authenticated:
             return SupportTicket.objects.none()
 
-        qs = SupportTicket.objects.select_related('parent').prefetch_related('ticket_messages__sender')
+        qs = self.filter_queryset_by_tenant(
+            SupportTicket.objects.select_related('parent').prefetch_related('ticket_messages__sender')
+        )
         if user.role == 'admin' or user.is_staff or user.is_superuser:
             return qs
         if user.role == 'parent':
@@ -1724,7 +1826,8 @@ class SupportTicketViewSet(viewsets.ModelViewSet):
         if self.request.user.role != 'parent':
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Only parents can create support tickets.")
-        serializer.save()
+        school = self.get_active_school() or getattr(self.request.user, 'school', None)
+        serializer.save(school=school)
 
     def partial_update(self, request, *args, **kwargs):
         if request.user.role != 'admin' and not request.user.is_staff and not request.user.is_superuser:
@@ -1766,11 +1869,12 @@ class SupportTicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='unread-count')
     def unread_count(self, request):
-        """Total unread (parent→admin) messages across all tickets – for badge."""
+        """Total unread (parent→admin) messages across tickets in this school – for badge."""
         if request.user.role != 'admin' and not request.user.is_staff and not request.user.is_superuser:
             return Response({'count': 0})
-        count = TicketMessage.objects.filter(
-            sender__role='parent', is_read_by_admin=False
-        ).count()
-        return Response({'count': count})
+        school = self.get_active_school()
+        qs = TicketMessage.objects.filter(sender__role='parent', is_read_by_admin=False)
+        if school:
+            qs = qs.filter(ticket__school=school)
+        return Response({'count': qs.count()})
 

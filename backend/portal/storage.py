@@ -20,8 +20,13 @@ class S3MediaStorage(S3Storage):
         options.setdefault('secret_key', getattr(settings, 'S3_SECRET_ACCESS_KEY', None))
         options.setdefault('endpoint_url', getattr(settings, 'S3_ENDPOINT_URL', None) or None)
         options.setdefault('region_name', getattr(settings, 'S3_REGION_NAME', 'auto'))
-        options.setdefault('custom_domain', getattr(settings, 'S3_CUSTOM_DOMAIN', None) or None)
-        options.setdefault('querystring_auth', getattr(settings, 'S3_QUERYSTRING_AUTH', False))
+        querystring_auth = options.setdefault('querystring_auth', getattr(settings, 'S3_QUERYSTRING_AUTH', True))
+        # django-storages skips presigned URL signing when custom_domain is set.
+        # Only attach custom_domain when querystring_auth is explicitly disabled (public CDN).
+        if not querystring_auth:
+            options.setdefault('custom_domain', getattr(settings, 'S3_CUSTOM_DOMAIN', None) or None)
+        else:
+            options.setdefault('custom_domain', None)
         options.setdefault('addressing_style', getattr(settings, 'S3_ADDRESSING_STYLE', 'path'))
         options.setdefault('location', getattr(settings, 'S3_LOCATION', 'media'))
         options.setdefault('signature_version', 's3v4')
