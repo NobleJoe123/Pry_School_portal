@@ -152,6 +152,17 @@ class AssessmentType(models.Model):
     max_score = models.IntegerField(default=100)
     weight = models.DecimalField(max_digits=5, decimal_places=2, help_text="Weight in percentage (0-100)")
 
+    def clean(self):
+        from decimal import Decimal
+        from django.core.exceptions import ValidationError
+        errors = {}
+        if self.max_score is None or self.max_score <= 0:
+            errors['max_score'] = 'Maximum score must be greater than zero.'
+        if self.weight is None or self.weight <= Decimal('0') or self.weight > Decimal('100'):
+            errors['weight'] = 'Weight must be greater than 0 and at most 100.'
+        if errors:
+            raise ValidationError(errors)
+
     def __str__(self):
         return f"{self.name} ({self.weight}%)"
 
@@ -182,6 +193,17 @@ class StudentScore(models.Model):
     class Meta:
         unique_together = ('student', 'assessment')
         ordering = ['assessment__term__start_date', 'student__last_name', 'student__first_name']
+
+    def clean(self):
+        from decimal import Decimal
+        from django.core.exceptions import ValidationError
+        if self.score_obtained is not None:
+            if self.score_obtained < Decimal('0'):
+                raise ValidationError({'score_obtained': 'Score cannot be negative.'})
+            if self.assessment_id and self.assessment.assessment_type_id:
+                max_score = Decimal(str(self.assessment.assessment_type.max_score))
+                if self.score_obtained > max_score:
+                    raise ValidationError({'score_obtained': f'Score cannot exceed maximum score of {max_score}.'})
 
     def __str__(self):
         return f"{self.student.full_name} - {self.assessment.name}: {self.score_obtained}"

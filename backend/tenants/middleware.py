@@ -133,6 +133,8 @@ def _derive_action(method: str, path: str) -> str:
         return 'DENY'
     if '/set_current' in lower or '/activate' in lower:
         return 'ACTIVATE'
+    if '/reopen' in lower:
+        return 'REOPEN'
     if '/lock' in lower:
         return 'LOCK'
     return {
@@ -190,6 +192,13 @@ class AuditLogMiddleware:
             module = _extract_module(path)
             summary = f'{action} {path}'[:255]
 
+            extra_meta = getattr(request, '_audit_metadata', None)
+            metadata = {
+                'query': dict(request.GET.items()) if request.GET else {},
+            }
+            if isinstance(extra_meta, dict):
+                metadata.update(extra_meta)
+
             ActivityAuditLog.objects.create(
                 school=school,
                 actor=actor,
@@ -204,9 +213,7 @@ class AuditLogMiddleware:
                 duration_ms=duration_ms,
                 ip_address=_get_client_ip(request),
                 summary=summary,
-                metadata={
-                    'query': dict(request.GET.items()) if request.GET else {},
-                },
+                metadata=metadata,
             )
         except Exception:
             # Never break primary API responses due to audit logging errors

@@ -150,6 +150,53 @@ class AssessmentTypeSerializer(serializers.ModelSerializer):
         model = AssessmentType
         fields = '__all__'
 
+    def validate_max_score(self, value):
+        if value is None or value <= 0:
+            raise serializers.ValidationError('Maximum score must be greater than zero.')
+        return value
+
+    def validate_weight(self, value):
+        from decimal import Decimal
+        if value is None or value <= Decimal('0') or value > Decimal('100'):
+            raise serializers.ValidationError('Weight must be greater than 0 and at most 100.')
+        return value
+
+    def validate(self, attrs):
+        from decimal import Decimal
+        from django.db.models import Sum
+
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        is_platform = bool(
+            user and user.is_authenticated and (getattr(user, 'is_platform_admin', False) or user.is_superuser)
+        )
+        school = attrs.get('school', getattr(self.instance, 'school', None))
+        if user and user.is_authenticated and getattr(user, 'school_id', None) and not is_platform:
+            if school and school.id != user.school_id:
+                raise serializers.ValidationError({'school': 'Cannot configure assessment types for another school.'})
+            school = user.school
+        elif school is None and request is not None:
+            school = getattr(request, 'tenant', None)
+
+        weight = attrs.get('weight', getattr(self.instance, 'weight', None))
+        if weight is not None:
+            existing_qs = AssessmentType.objects.all()
+            if school is not None:
+                existing_qs = existing_qs.filter(school=school)
+            else:
+                existing_qs = existing_qs.filter(school__isnull=True)
+            if self.instance is not None:
+                existing_qs = existing_qs.exclude(pk=self.instance.pk)
+            existing_total = existing_qs.aggregate(total=Sum('weight'))['total'] or Decimal('0')
+            if existing_total + weight > Decimal('100'):
+                raise serializers.ValidationError({
+                    'weight': (
+                        f'Total configured assessment weight ({existing_total + weight}%) '
+                        f'cannot exceed 100% (currently {existing_total}% configured).'
+                    )
+                })
+        return attrs
+
 class AssessmentSerializer(serializers.ModelSerializer):
     type_name = serializers.ReadOnlyField(source='assessment_type.name')
     class_name = serializers.ReadOnlyField(source='school_class.name')
@@ -161,6 +208,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def validate(self, attrs):
+        from decimal import Decimal
         request = self.context.get('request')
         user = getattr(request, 'user', None) if request else None
         school_class = attrs.get('school_class', getattr(self.instance, 'school_class', None))
@@ -179,6 +227,25 @@ class AssessmentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'term': 'Term does not belong to the same school.'})
             if assessment_type and assessment_type.school_id is not None and assessment_type.school_id != expected_school_id:
                 raise serializers.ValidationError({'assessment_type': 'Assessment type does not belong to the same school.'})
+
+        # Academic context checks: term must match class's academic year
+        if school_class and term and school_class.academic_year_id != term.academic_year_id:
+            raise serializers.ValidationError({'term': 'Term does not belong to the class academic year.'})
+
+        # Subject must match class or class level when scoped
+        if school_class and subject:
+            if subject.school_class_id and subject.school_class_id != school_class.id:
+                raise serializers.ValidationError({'subject': 'Subject is not assigned to this class.'})
+            if subject.level_id and school_class.level_id and subject.level_id != school_class.level_id:
+                raise serializers.ValidationError({'subject': 'Subject does not belong to this class level.'})
+
+        # AssessmentType must have valid bounds
+        if assessment_type:
+            if assessment_type.max_score is None or assessment_type.max_score <= 0:
+                raise serializers.ValidationError({'assessment_type': 'Assessment type has an invalid maximum score.'})
+            if assessment_type.weight is None or assessment_type.weight <= Decimal('0') or assessment_type.weight > Decimal('100'):
+                raise serializers.ValidationError({'assessment_type': 'Assessment type has an invalid weight.'})
+
         return attrs
 
 class AssessmentNestedSerializer(serializers.ModelSerializer):
@@ -197,6 +264,59 @@ class StudentScoreSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentScore
         fields = '__all__'
+
+    def validate(self, attrs):
+        from decimal import Decimal
+
+        student = attrs.get('student', getattr(self.instance, 'student', None))
+        assessment = attrs.get('assessment', getattr(self.instance, 'assessment', None))
+        score_obtained = attrs.get('score_obtained', getattr(self.instance, 'score_obtained', None))
+
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        is_platform = bool(
+            user and user.is_authenticated and (getattr(user, 'is_platform_admin', False) or user.is_superuser)
+        )
+
+        # 1. Tenant isolation check on assessment and student
+        expected_school_id = getattr(getattr(assessment, 'school_class', None), 'school_id', None)
+        if user and user.is_authenticated and getattr(user, 'school_id', None) and not is_platform:
+            expected_school_id = user.school_id
+            if assessment and assessment.school_class.school_id != expected_school_id:
+                raise serializers.ValidationError({'assessment': 'Assessment does not belong to your school.'})
+
+        if student:
+            if getattr(student, 'role', None) != 'student':
+                raise serializers.ValidationError({'student': 'Selected user is not a student.'})
+            if expected_school_id is not None and getattr(student, 'school_id', None) != expected_school_id:
+                raise serializers.ValidationError({'student': 'Student does not belong to this school.'})
+
+        # 2. Student must belong to the assessment's class
+        if student and assessment:
+            profile = getattr(student, 'student_profile', None)
+            if not profile or profile.current_class_id != assessment.school_class_id:
+                raise serializers.ValidationError({
+                    'student': 'Student is not enrolled in the class for this assessment.'
+                })
+            if assessment.term_id and assessment.school_class.academic_year_id != assessment.term.academic_year_id:
+                raise serializers.ValidationError({
+                    'assessment': 'Assessment term does not match the class academic year.'
+                })
+
+        # 3. Mathematical score bounds against assessment max_score
+        if score_obtained is not None:
+            if score_obtained < Decimal('0'):
+                raise serializers.ValidationError({'score_obtained': 'Score cannot be negative.'})
+            if assessment and assessment.assessment_type_id:
+                max_score = assessment.assessment_type.max_score
+                if max_score is None or max_score <= 0:
+                    raise serializers.ValidationError({'assessment': 'Assessment has an invalid maximum score.'})
+                if score_obtained > Decimal(str(max_score)):
+                    raise serializers.ValidationError({
+                        'score_obtained': f'Score cannot exceed the assessment maximum score of {max_score}.'
+                    })
+
+        return attrs
 
     def to_representation(self, instance):
         rep = super().to_representation(instance)
@@ -251,10 +371,20 @@ class ReportCardSerializer(serializers.ModelSerializer):
             return 0
 
     def validate(self, attrs):
+        if self.instance and self.instance.is_published:
+            raise serializers.ValidationError({
+                'is_published': 'Published report cards are locked. Reopen the report card explicitly with a reason before modifying.'
+            })
+
         request = self.context.get('request')
         if request and hasattr(request, 'user') and request.user.is_authenticated:
             user = request.user
-            if getattr(user, 'role', None) == 'teacher':
+            can_publish = (
+                user.has_school_permission('reports.publish')
+                if hasattr(user, 'has_school_permission')
+                else (getattr(user, 'role', None) == 'admin' or user.is_staff)
+            )
+            if not can_publish:
                 if self.instance:
                     if 'admin_remarks' in attrs and attrs['admin_remarks'] != self.instance.admin_remarks:
                         raise serializers.ValidationError({'admin_remarks': 'Teachers cannot modify admin remarks.'})

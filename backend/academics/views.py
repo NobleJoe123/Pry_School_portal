@@ -3,7 +3,7 @@ from django.db import transaction
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAdminUser, BasePermission, SAFE_METHODS
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
@@ -495,23 +495,53 @@ class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             return
         raise PermissionDenied("You do not have permission to modify scores for this class.")
 
+    def _assert_result_not_published(self, student_id, term_id):
+        if student_id and term_id and ReportCard.objects.select_for_update().filter(
+            student_id=student_id, term_id=term_id, is_published=True
+        ).exists():
+            raise ValidationError({
+                'error': 'Results for this pupil and term have been published and are locked. Reopen the report card before modifying scores.'
+            })
+
+    def _lock_students(self, student_ids):
+        from accounts.models import User as PortalUser
+        ordered_ids = sorted({str(sid) for sid in student_ids if sid})
+        if ordered_ids:
+            list(PortalUser.objects.select_for_update().filter(id__in=ordered_ids).order_by('id'))
+
     def perform_create(self, serializer):
         assessment = serializer.validated_data.get('assessment')
+        student = serializer.validated_data.get('student')
         if assessment:
             self._assert_can_modify_assessment(self.request.user, assessment)
-        serializer.save()
+        with transaction.atomic():
+            if student:
+                self._lock_students([student.id])
+                if assessment:
+                    self._assert_result_not_published(student.id, assessment.term_id)
+            serializer.save()
 
     def perform_update(self, serializer):
         instance = self.get_object()
         self._assert_can_modify_assessment(self.request.user, instance.assessment)
         next_assessment = serializer.validated_data.get('assessment')
+        next_student = serializer.validated_data.get('student', instance.student)
         if next_assessment and next_assessment != instance.assessment:
             self._assert_can_modify_assessment(self.request.user, next_assessment)
-        serializer.save()
+        target_assessment = next_assessment or instance.assessment
+        with transaction.atomic():
+            self._lock_students([instance.student_id, getattr(next_student, 'id', None)])
+            self._assert_result_not_published(instance.student_id, instance.assessment.term_id)
+            if next_student and target_assessment:
+                self._assert_result_not_published(next_student.id, target_assessment.term_id)
+            serializer.save()
 
     def perform_destroy(self, instance):
         self._assert_can_modify_assessment(self.request.user, instance.assessment)
-        instance.delete()
+        with transaction.atomic():
+            self._lock_students([instance.student_id])
+            self._assert_result_not_published(instance.student_id, instance.assessment.term_id)
+            instance.delete()
 
     def get_queryset(self):
         user = self.request.user
@@ -575,10 +605,10 @@ class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         data = request.data
         class_id = data.get('school_class')
         school = self.get_active_school()
+        from decimal import Decimal, InvalidOperation
+        from tenants.mixins import scope_qs_by_tenant
 
-        cls_qs = SchoolClass.objects.filter(id=class_id)
-        if school:
-            cls_qs = cls_qs.filter(school=school)
+        cls_qs = scope_qs_by_tenant(SchoolClass.objects.filter(id=class_id), request, school, 'school')
         school_class_obj = cls_qs.first()
         if not school_class_obj:
             return Response({'error': 'Class not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
@@ -595,22 +625,122 @@ class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if not term_id:
             return Response({'error': 'No current term configured.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if school:
-            if not Subject.objects.filter(id=subject_id, school=school).exists():
-                return Response({'error': 'Subject not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
-            if not Term.objects.filter(id=term_id, academic_year__school=school).exists():
-                return Response({'error': 'Term not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+        subject_obj = scope_qs_by_tenant(Subject.objects.filter(id=subject_id), request, school, 'school').first()
+        if not subject_obj:
+            return Response({'error': 'Subject not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+
+        term_obj = scope_qs_by_tenant(Term.objects.filter(id=term_id), request, school, 'academic_year__school').first()
+        if not term_obj:
+            return Response({'error': 'Term not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+
+        assessment_type_obj = scope_qs_by_tenant(
+            AssessmentType.objects.filter(id=assessment_type_id), request, school, 'school'
+        ).first()
+        if not assessment_type_obj:
+            return Response({'error': 'Assessment type not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Validate assessment configuration & academic context before any write
+        if assessment_type_obj.max_score is None or assessment_type_obj.max_score <= 0:
+            return Response({'error': 'Assessment type maximum score must be greater than zero.'}, status=status.HTTP_400_BAD_REQUEST)
+        if assessment_type_obj.weight is None or assessment_type_obj.weight <= Decimal('0') or assessment_type_obj.weight > Decimal('100'):
+            return Response({'error': 'Assessment type weight must be between 0 and 100.'}, status=status.HTTP_400_BAD_REQUEST)
+        if school_class_obj.academic_year_id != term_obj.academic_year_id:
+            return Response({'error': 'Term does not belong to the class academic year.'}, status=status.HTTP_400_BAD_REQUEST)
+        if subject_obj.school_class_id and subject_obj.school_class_id != school_class_obj.id:
+            return Response({'error': 'Subject is not assigned to this class.'}, status=status.HTTP_400_BAD_REQUEST)
+        if subject_obj.level_id and school_class_obj.level_id and subject_obj.level_id != school_class_obj.level_id:
+            return Response({'error': 'Subject does not belong to this class level.'}, status=status.HTTP_400_BAD_REQUEST)
 
         from accounts.models import User as PortalUser
-        student_ids = [r['student_id'] for r in records if r.get('student_id')]
-        valid_students_qs = PortalUser.objects.filter(id__in=student_ids, role='student')
-        if school:
-            valid_students_qs = valid_students_qs.filter(school=school)
-        valid_student_ids = {str(u.id) for u in valid_students_qs}
-        if len(valid_student_ids) != len(set(str(sid) for sid in student_ids)):
+        student_ids = [r.get('student_id') for r in records if r.get('student_id')]
+        if len(student_ids) != len(records):
+            return Response({'error': 'Every record must include a valid student_id.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        valid_students_qs = scope_qs_by_tenant(
+            PortalUser.objects.filter(id__in=student_ids, role='student').select_related('student_profile'),
+            request, school, 'school'
+        )
+        valid_students_map = {str(u.id): u for u in valid_students_qs}
+        if len(valid_students_map) != len(set(str(sid) for sid in student_ids)):
             return Response({'error': 'One or more students do not belong to this school.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Pre-validate EVERY record (class enrollment + score bounds) before committing anything
+        max_score_dec = Decimal(str(assessment_type_obj.max_score))
+        record_errors = []
+        validated_records = []
+        for idx, record in enumerate(records):
+            sid = str(record['student_id'])
+            student_obj = valid_students_map[sid]
+            profile = getattr(student_obj, 'student_profile', None)
+            if not profile or profile.current_class_id != school_class_obj.id:
+                record_errors.append({
+                    'index': idx,
+                    'student_id': sid,
+                    'error': 'Student is not enrolled in this class.',
+                })
+                continue
+
+            raw_score = record.get('score_obtained')
+            if raw_score is None or raw_score == '':
+                validated_records.append((sid, None, record.get('remarks', '')))
+                continue
+
+            try:
+                score_dec = Decimal(str(raw_score))
+            except (InvalidOperation, TypeError, ValueError):
+                record_errors.append({
+                    'index': idx,
+                    'student_id': sid,
+                    'error': 'Invalid numeric score.',
+                })
+                continue
+
+            if score_dec < Decimal('0'):
+                record_errors.append({
+                    'index': idx,
+                    'student_id': sid,
+                    'error': 'Score cannot be negative.',
+                })
+                continue
+            if score_dec > max_score_dec:
+                record_errors.append({
+                    'index': idx,
+                    'student_id': sid,
+                    'error': f'Score {score_dec} exceeds maximum score of {max_score_dec}.',
+                })
+                continue
+
+            validated_records.append((sid, score_dec, record.get('remarks', '')))
+
+        if record_errors:
+            return Response(
+                {
+                    'error': 'Bulk score submission contains invalid records; no scores were saved.',
+                    'record_errors': record_errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         with transaction.atomic():
+            # Lock student rows in deterministic order to serialize with concurrent publication
+            self._lock_students(student_ids)
+
+            locked_student_ids = list(
+                ReportCard.objects.select_for_update().filter(
+                    student_id__in=student_ids,
+                    term_id=term_id,
+                    is_published=True,
+                ).values_list('student_id', flat=True)
+            )
+            if locked_student_ids:
+                return Response(
+                    {
+                        'error': 'Cannot modify scores for pupils whose report cards are already published for this term. Reopen their report cards first.',
+                        'locked_student_ids': [str(sid) for sid in locked_student_ids],
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             assessment, _ = Assessment.objects.get_or_create(
                 school_class_id=class_id,
                 subject_id=subject_id,
@@ -623,18 +753,16 @@ class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             )
 
             created_count = 0
-            for record in records:
-                # allow clearing a score by passing null/empty score_obtained
-                score = record.get('score_obtained')
-                if score is None or score == '':
-                    StudentScore.objects.filter(student_id=record['student_id'], assessment=assessment).delete()
+            for sid, score_dec, remarks in validated_records:
+                if score_dec is None:
+                    StudentScore.objects.filter(student_id=sid, assessment=assessment).delete()
                 else:
                     StudentScore.objects.update_or_create(
-                        student_id=record['student_id'],
+                        student_id=sid,
                         assessment=assessment,
                         defaults={
-                            'score_obtained': score,
-                            'remarks': record.get('remarks', '')
+                            'score_obtained': score_dec,
+                            'remarks': remarks,
                         }
                     )
                     created_count += 1
@@ -770,7 +898,9 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         elif user.role == 'parent':
             queryset = queryset.filter(student__student_profile__parent=user, is_published=True)
         elif user.role == 'teacher':
-            queryset = queryset.filter(student__student_profile__current_class__teacher=user)
+            can_publish = hasattr(user, 'has_school_permission') and user.has_school_permission('reports.publish')
+            if not can_publish:
+                queryset = queryset.filter(student__student_profile__current_class__teacher=user)
             
         student_id = self.request.query_params.get('student')
         if student_id:
@@ -796,14 +926,83 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         old_instance = self.get_object()
         self._assert_teacher_owns_student_class(self.request.user, old_instance.student)
-        was_published = old_instance.is_published
-        report_card = serializer.save()
+        from accounts.models import User as PortalUser
+        with transaction.atomic():
+            list(PortalUser.objects.select_for_update().filter(id=old_instance.student_id))
+            locked_rc = ReportCard.objects.select_for_update().get(pk=old_instance.pk)
+            if locked_rc.is_published:
+                raise ValidationError({
+                    'error': 'Published report cards are locked. Reopen the report card explicitly with a reason before modifying.'
+                })
+            was_published = locked_rc.is_published
+            report_card = serializer.save()
         send_report_card_notifications(report_card, self.request.user, is_new=False, was_published=was_published)
 
     def perform_destroy(self, instance):
         if getattr(self.request.user, 'role', None) != 'admin' and not self.request.user.is_staff:
             raise PermissionDenied("Only administrators can delete report cards.")
+        if instance.is_published:
+            raise ValidationError({
+                'error': 'Published report cards cannot be deleted. Reopen the report card explicitly first.'
+            })
         instance.delete()
+
+    @action(detail=True, methods=['post'], url_path='reopen')
+    def reopen(self, request, pk=None):
+        """
+        Explicitly reopen (unpublish) a published report card so authorized staff
+        can make audited corrections. Requires `reports.publish` permission and a reason.
+        """
+        can_publish = (
+            request.user.has_school_permission('reports.publish')
+            if hasattr(request.user, 'has_school_permission')
+            else (getattr(request.user, 'role', None) == 'admin' or request.user.is_staff)
+        )
+        if not can_publish:
+            return Response(
+                {'error': 'You do not have permission to reopen published report cards.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response(
+                {'error': 'A non-empty reason is required to reopen a published report card.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        report_card = self.get_object()
+        if not report_card.is_published:
+            return Response(
+                {'error': 'This report card is not currently published.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            locked_rc = ReportCard.objects.select_for_update().get(pk=report_card.pk)
+            if not locked_rc.is_published:
+                return Response(
+                    {'error': 'This report card is not currently published.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            locked_rc.is_published = False
+            locked_rc.save(update_fields=['is_published', 'updated_at'])
+
+        audit_meta = {
+            'reason': reason[:500],
+            'report_card_id': str(locked_rc.id),
+            'student_id': str(locked_rc.student_id),
+            'term_id': str(locked_rc.term_id),
+        }
+        request._audit_metadata = audit_meta
+        if hasattr(request, '_request'):
+            request._request._audit_metadata = audit_meta
+
+        return Response({
+            'message': 'Report card reopened for editing.',
+            'report_card': self.get_serializer(locked_rc).data,
+            'reason': reason,
+        }, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'])
     def bulk_comment_and_publish(self, request):
@@ -837,25 +1036,45 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             return Response({'error': 'One or more students do not belong to this school.'}, status=status.HTTP_400_BAD_REQUEST)
 
         updated_count = 0
-        for record in records:
-            student_id = record['student_id']
-            old_rc = ReportCard.objects.filter(student_id=student_id, term_id=term_id).first()
-            was_published = old_rc.is_published if old_rc else False
-
-            defaults = {
-                'admin_remarks': record.get('admin_remarks', record.get('remarks', '')),
-                'is_published': record.get('is_published', False),
-            }
-            if 'psychomotor' in record:
-                defaults['psychomotor'] = record['psychomotor']
-
-            rc, created = ReportCard.objects.update_or_create(
-                student_id=student_id,
-                term_id=term_id,
-                defaults=defaults
+        with transaction.atomic():
+            ordered_ids = sorted({str(sid) for sid in student_ids})
+            if ordered_ids:
+                list(PortalUser.objects.select_for_update().filter(id__in=ordered_ids).order_by('id'))
+            locked_student_ids = list(
+                ReportCard.objects.select_for_update().filter(
+                    student_id__in=student_ids,
+                    term_id=term_id,
+                    is_published=True,
+                ).values_list('student_id', flat=True)
             )
-            send_report_card_notifications(rc, request.user, is_new=created, was_published=was_published)
-            updated_count += 1
+            if locked_student_ids:
+                return Response(
+                    {
+                        'error': 'Cannot modify already-published report cards via bulk publish. Reopen them explicitly first.',
+                        'locked_student_ids': [str(sid) for sid in locked_student_ids],
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            for record in records:
+                student_id = record['student_id']
+                old_rc = ReportCard.objects.filter(student_id=student_id, term_id=term_id).first()
+                was_published = old_rc.is_published if old_rc else False
+
+                defaults = {
+                    'admin_remarks': record.get('admin_remarks', record.get('remarks', '')),
+                    'is_published': record.get('is_published', False),
+                }
+                if 'psychomotor' in record:
+                    defaults['psychomotor'] = record['psychomotor']
+
+                rc, created = ReportCard.objects.update_or_create(
+                    student_id=student_id,
+                    term_id=term_id,
+                    defaults=defaults
+                )
+                send_report_card_notifications(rc, request.user, is_new=created, was_published=was_published)
+                updated_count += 1
 
         return Response({'message': f'Successfully updated {updated_count} report cards.'})
 
@@ -926,7 +1145,7 @@ class LessonMaterialViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         instance = self.get_object()
         user = self.request.user
         if user.role == 'teacher':
-            from rest_framework.exceptions import PermissionDenied
+            from rest_framework.exceptions import PermissionDenied, ValidationError
             if instance.teacher != user:
                 raise PermissionDenied("You can only edit your own materials.")
             if instance.status == 'approved':
@@ -936,7 +1155,7 @@ class LessonMaterialViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         user = self.request.user
         if user.role == 'teacher' and instance.teacher != user:
-            from rest_framework.exceptions import PermissionDenied
+            from rest_framework.exceptions import PermissionDenied, ValidationError
             raise PermissionDenied("You can only delete your own materials.")
         instance.delete()
 
