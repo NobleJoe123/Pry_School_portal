@@ -27,6 +27,7 @@ from .serializers import (
 )
 
 from .permissions import IsAdmin, IsAdminOrReadOnly
+from tenants.permissions import HasSchoolPermission, HasSchoolPermissionOrReadOnly
 from .tasks import dispatch_portal_email
 
 
@@ -508,7 +509,8 @@ class StudentViewSet(viewsets.ModelViewSet):
     destroy: DELETE /api/students/{id}/
     """
     
-    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+    permission_classes = [IsAuthenticated, HasSchoolPermissionOrReadOnly]
+    write_permission = 'students.manage'
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ['first_name', 'last_name', 'email', 'student_profile__admission_number']
     ordering_fields = ['date_joined', 'first_name', 'last_name']
@@ -636,12 +638,14 @@ class StudentViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def upload_photo(self, request, pk=None):
+        from portal.media import validate_image_upload, replace_model_file
         student = self.get_object()
-        photo = request.data.get('profile_photo') or request.FILES.get('profile_photo')
-        if not photo:
-            return Response({'error': 'No profile photo provided'}, status=status.HTTP_400_BAD_REQUEST)
-        student.profile_photo = photo
-        student.save(update_fields=['profile_photo'])
+        photo = request.FILES.get('profile_photo') or request.data.get('profile_photo')
+        if not photo or not hasattr(photo, 'read'):
+            return Response({'error': 'No valid profile photo provided.'}, status=status.HTTP_400_BAD_REQUEST)
+        slug = getattr(getattr(student, 'school', None), 'slug', None)
+        validated = validate_image_upload(photo, field_name='profile_photo', school_slug=slug)
+        replace_model_file(student, 'profile_photo', validated)
         return Response({
             'message': 'Profile photo uploaded successfully!',
             'profile_photo_url': student.profile_photo.url if student.profile_photo else None
@@ -679,7 +683,8 @@ class TeacherViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing teachers
     """
-    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+    permission_classes = [IsAuthenticated, HasSchoolPermissionOrReadOnly]
+    write_permission = 'teachers.manage'
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ['first_name', 'last_name', 'email', 'teacher_profile__staff_id']
     ordering_fields = ['date_joined', 'first_name', 'last_name']
@@ -769,12 +774,14 @@ class TeacherViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def upload_photo(self, request, pk=None):
+        from portal.media import validate_image_upload, replace_model_file
         teacher = self.get_object()
-        photo = request.data.get('profile_photo') or request.FILES.get('profile_photo')
-        if not photo:
-            return Response({'error': 'No profile photo provided'}, status=status.HTTP_400_BAD_REQUEST)
-        teacher.profile_photo = photo
-        teacher.save(update_fields=['profile_photo'])
+        photo = request.FILES.get('profile_photo') or request.data.get('profile_photo')
+        if not photo or not hasattr(photo, 'read'):
+            return Response({'error': 'No valid profile photo provided.'}, status=status.HTTP_400_BAD_REQUEST)
+        slug = getattr(getattr(teacher, 'school', None), 'slug', None)
+        validated = validate_image_upload(photo, field_name='profile_photo', school_slug=slug)
+        replace_model_file(teacher, 'profile_photo', validated)
         return Response({
             'message': 'Profile photo uploaded successfully!',
             'profile_photo_url': teacher.profile_photo.url if teacher.profile_photo else None
@@ -787,7 +794,8 @@ class ParentViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing parents
     """
-    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+    permission_classes = [IsAuthenticated, HasSchoolPermissionOrReadOnly]
+    write_permission = 'parents.manage'
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ['first_name', 'last_name', 'email', 'phone']
     ordering = ['-date_joined']
@@ -884,7 +892,12 @@ class ParentViewSet(viewsets.ModelViewSet):
         active_school = _get_active_school_for_view(request)
         from tenants.mixins import scope_qs_by_tenant
         target_id = pk or request.data.get('parent_id')
-        if target_id and user.role == 'admin':
+        can_manage_parents = (
+            user.has_school_permission('parents.manage')
+            if hasattr(user, 'has_school_permission')
+            else (user.role == 'admin' or user.is_staff or user.is_superuser)
+        )
+        if target_id and can_manage_parents:
             parent_qs = User.objects.filter(id=target_id, role='parent')
             if active_school:
                 parent_qs = scope_qs_by_tenant(parent_qs, request, active_school, 'school')
@@ -893,10 +906,10 @@ class ParentViewSet(viewsets.ModelViewSet):
                 return Response({'error': 'Parent user not found'}, status=status.HTTP_404_NOT_FOUND)
         elif user.role == 'parent':
             target_parent = user
-        elif user.role == 'admin':
+        elif can_manage_parents:
             return Response({'error': 'parent_id is required for admin linking.'}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            return Response({'error': 'Only parents or admins can link students'}, status=status.HTTP_403_FORBIDDEN)
+            return Response({'error': 'You do not have permission to link students for this parent.'}, status=status.HTTP_403_FORBIDDEN)
             
         linked_count = 0
         billed_fees_count = 0
@@ -947,16 +960,53 @@ class ParentViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def upload_photo(self, request, pk=None):
+        from portal.media import validate_image_upload, replace_model_file
         parent = self.get_object()
-        photo = request.data.get('profile_photo') or request.FILES.get('profile_photo')
-        if not photo:
-            return Response({'error': 'No profile photo provided'}, status=status.HTTP_400_BAD_REQUEST)
-        parent.profile_photo = photo
-        parent.save(update_fields=['profile_photo'])
+        photo = request.FILES.get('profile_photo') or request.data.get('profile_photo')
+        if not photo or not hasattr(photo, 'read'):
+            return Response({'error': 'No valid profile photo provided.'}, status=status.HTTP_400_BAD_REQUEST)
+        slug = getattr(getattr(parent, 'school', None), 'slug', None)
+        validated = validate_image_upload(photo, field_name='profile_photo', school_slug=slug)
+        replace_model_file(parent, 'profile_photo', validated)
         return Response({
             'message': 'Profile photo uploaded successfully!',
             'profile_photo_url': parent.profile_photo.url if parent.profile_photo else None
         })
+
+    @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated], url_path='id-document')
+    def id_document(self, request, pk=None):
+        """Generate an authorized, time-limited download URL for a parent's ID / birth certificate."""
+        from portal.media import generate_private_download_url
+        parent = self.get_object()
+        user = request.user
+        is_owner = (user.id == parent.id)
+        can_view_docs = (
+            getattr(user, 'is_platform_admin', False)
+            or user.is_superuser
+            or (
+                hasattr(user, 'has_school_permission')
+                and (user.has_school_permission('parents.manage') or user.has_school_permission('enrollments.approve'))
+            )
+        )
+        if not (is_owner or can_view_docs):
+            return Response({'error': 'You do not have permission to access this document.'}, status=status.HTTP_403_FORBIDDEN)
+
+        profile = getattr(parent, 'parent_profile', None)
+        if not profile or not profile.id_document:
+            return Response({'error': 'No ID document on file.'}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            payload = generate_private_download_url(
+                request,
+                field_file=profile.id_document,
+                resource_type='parent_profile',
+                object_id=str(parent.id),
+                field_name='id_document',
+                school_id=str(parent.school_id) if parent.school_id else None,
+                user_id=str(user.id),
+            )
+        except FileNotFoundError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 # DASHBOARD VIEWS
@@ -1220,27 +1270,41 @@ def parent_complete_profile(request):
     if not id_document:
         errors['id_document'] = "Ward's Birth Certificate is required."
 
-    # File type validation
-    ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-    ALLOWED_DOC_TYPES = ALLOWED_IMAGE_TYPES + ['application/pdf']
+    # Magic-byte, dimension, and size validation (never trust browser Content-Type)
+    from portal.media import validate_image_upload, validate_document_upload
+    from rest_framework.exceptions import ValidationError as DRFValidationError
     MAX_FILE_SIZE = 3 * 1024 * 1024  # 3 MB
+    school_slug = getattr(getattr(user, 'school', None), 'slug', None)
 
     if passport_photo:
-        if passport_photo.content_type not in ALLOWED_IMAGE_TYPES:
-            errors['passport_photo'] = 'Passport photo must be JPG, PNG, or WEBP.'
-        elif passport_photo.size > MAX_FILE_SIZE:
-            errors['passport_photo'] = 'Passport photo must be less than 3 MB.'
+        try:
+            passport_photo = validate_image_upload(
+                passport_photo,
+                max_size_bytes=MAX_FILE_SIZE,
+                field_name='passport_photo',
+                school_slug=school_slug,
+            )
+        except DRFValidationError as exc:
+            detail = exc.detail.get('passport_photo', [str(exc.detail)]) if isinstance(exc.detail, dict) else [str(exc.detail)]
+            errors['passport_photo'] = str(detail[0])
 
     if id_document:
-        if id_document.content_type not in ALLOWED_DOC_TYPES:
-            errors['id_document'] = "Ward's Birth Certificate must be JPG, PNG, WEBP, or PDF."
-        elif id_document.size > MAX_FILE_SIZE:
-            errors['id_document'] = "Ward's Birth Certificate must be less than 3 MB."
+        try:
+            id_document = validate_document_upload(
+                id_document,
+                max_size_bytes=MAX_FILE_SIZE,
+                field_name='id_document',
+                school_slug=school_slug,
+            )
+        except DRFValidationError as exc:
+            detail = exc.detail.get('id_document', [str(exc.detail)]) if isinstance(exc.detail, dict) else [str(exc.detail)]
+            errors['id_document'] = str(detail[0])
 
     if errors:
         return Response({'errors': errors}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Save everything atomically
+    # Save everything atomically with orphan cleanup on failure
+    from portal.media import safe_delete_storage_file
     try:
         with transaction.atomic():
             profile.relationship_to_student = relationship
@@ -1256,7 +1320,10 @@ def parent_complete_profile(request):
             user.first_login_completed = True
             user.save(update_fields=['phone', 'address', 'profile_photo', 'first_login_completed'])
     except Exception as e:
-        print(f"Error saving parent profile completion: {e}")
+        if profile.passport_photo and profile.passport_photo.name:
+            safe_delete_storage_file(profile.passport_photo.storage, profile.passport_photo.name)
+        if profile.id_document and profile.id_document.name:
+            safe_delete_storage_file(profile.id_document.storage, profile.id_document.name)
         return Response({'error': f'Failed to save profile: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     # Notify admins in the same school
@@ -1293,17 +1360,9 @@ def parent_complete_profile(request):
 import base64
 from django.core.files.base import ContentFile
 
-def get_file_from_base64(base64_str, filename="passport.jpg"):
-    if not base64_str:
-        return None
-    try:
-        if ";base64," in base64_str:
-            header, base64_str = base64_str.split(";base64,")
-        file_data = base64.b64decode(base64_str)
-        return ContentFile(file_data, name=filename)
-    except Exception as e:
-        print(f"Error decoding base64 image: {e}")
-        return None
+def get_file_from_base64(base64_str, filename="passport.jpg", school_slug=None):
+    from portal.media import decode_and_validate_base64_image
+    return decode_and_validate_base64_image(base64_str, school_slug=school_slug)
 
 from django.contrib.auth.hashers import make_password
 from rest_framework.decorators import action
@@ -1312,11 +1371,12 @@ from tenants.mixins import TenantScopedViewSetMixin
 class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = EnrollmentRequest.objects.all()
     serializer_class = EnrollmentRequestSerializer
+    required_permission = 'enrollments.approve'
 
     def get_permissions(self):
         if self.action == 'create':
             return [AllowAny()]
-        return [IsAuthenticated(), IsAdmin()]
+        return [IsAuthenticated(), HasSchoolPermission()]
 
     def get_throttles(self):
         if self.action == 'create':
@@ -1539,6 +1599,9 @@ class EnrollmentRequestViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                         medical_conditions=student_data.get('medical_conditions', ''),
                         current_class=school_class
                     )
+                    if school_class:
+                        from academics.services import record_student_class_history
+                        record_student_class_history(student_user, school_class, status='enrolled')
 
                     # Auto-bill newly approved pupil for current active term
                     try:
@@ -1791,11 +1854,21 @@ class NotificationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """
     Parents can create / view / reply to their own tickets.
-    Admin / staff can list all tickets in their school, reply, and change status/priority.
+    Staff with `communications.send` can list all tickets in their school, reply, and change status/priority.
     """
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     pagination_class = None
     tenant_field = 'school'
+
+    @staticmethod
+    def _can_manage_tickets(user):
+        if not (user and user.is_authenticated):
+            return False
+        if getattr(user, 'is_platform_admin', False) or user.is_superuser:
+            return True
+        if hasattr(user, 'has_school_permission'):
+            return user.has_school_permission('communications.send')
+        return getattr(user, 'role', None) == 'admin' or user.is_staff
 
     def get_queryset(self):
         user = self.request.user
@@ -1805,11 +1878,11 @@ class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         qs = self.filter_queryset_by_tenant(
             SupportTicket.objects.select_related('parent').prefetch_related('ticket_messages__sender')
         )
-        if user.role == 'admin' or user.is_staff or user.is_superuser:
+        if self._can_manage_tickets(user):
             return qs
         if user.role == 'parent':
             return qs.filter(parent=user)
-        # Teachers and students have no access to support tickets
+        # Users without communications.send (other than parent viewing own tickets) have no access
         return SupportTicket.objects.none()
 
     def get_serializer_class(self):
@@ -1830,9 +1903,9 @@ class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         serializer.save(school=school)
 
     def partial_update(self, request, *args, **kwargs):
-        if request.user.role != 'admin' and not request.user.is_staff and not request.user.is_superuser:
+        if not self._can_manage_tickets(request.user):
             from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("Only administrators can update ticket status/priority.")
+            raise PermissionDenied("You do not have permission to update ticket status/priority.")
         return super().partial_update(request, *args, **kwargs)
 
     @action(detail=True, methods=['post'], url_path='messages')
@@ -1841,13 +1914,15 @@ class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         serializer = AddTicketMessageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        can_manage = self._can_manage_tickets(request.user)
+
         # Parents can only reply to own tickets
         if request.user.role == 'parent' and ticket.parent != request.user:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("You cannot reply to this ticket.")
 
-        # Teachers and students are not allowed to reply to support tickets
-        if request.user.role not in ('admin', 'parent') and not request.user.is_staff and not request.user.is_superuser:
+        # Only ticket-owning parent or staff with communications.send can reply
+        if request.user.role != 'parent' and not can_manage:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("You do not have permission to reply to support tickets.")
 
@@ -1857,8 +1932,8 @@ class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             body=serializer.validated_data['body'],
         )
 
-        # If admin replies, mark all parent messages as read
-        if request.user.role == 'admin' or request.user.is_staff or request.user.is_superuser:
+        # If authorized staff replies, mark all parent messages as read
+        if can_manage and request.user.role != 'parent':
             ticket.ticket_messages.filter(sender__role='parent', is_read_by_admin=False).update(is_read_by_admin=True)
             # Auto-move to in_progress if still open
             if ticket.status == 'open':
@@ -1870,7 +1945,7 @@ class SupportTicketViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='unread-count')
     def unread_count(self, request):
         """Total unread (parent→admin) messages across tickets in this school – for badge."""
-        if request.user.role != 'admin' and not request.user.is_staff and not request.user.is_superuser:
+        if not self._can_manage_tickets(request.user):
             return Response({'count': 0})
         school = self.get_active_school()
         qs = TicketMessage.objects.filter(sender__role='parent', is_read_by_admin=False)

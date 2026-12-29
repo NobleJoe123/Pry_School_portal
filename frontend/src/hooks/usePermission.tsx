@@ -1,24 +1,26 @@
 import { type ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
+import {
+    evaluatePermission,
+    evaluateAnyPermission,
+    type PermissionAwareUser,
+} from './permissionEvaluator';
+
+export { evaluatePermission, evaluateAnyPermission, type PermissionAwareUser };
 
 export function usePermission() {
     const { user } = useAuth();
-    const permissions: string[] = Array.isArray((user as any)?.permissions)
-        ? (user as any).permissions
+    const typedUser = user as PermissionAwareUser | null;
+    const permissions: string[] = Array.isArray(typedUser?.permissions)
+        ? typedUser.permissions
         : [];
 
-    const hasPermission = (code: string): boolean => {
-        if (!user) return false;
-        if ((user as any).is_platform_admin || (user as any).is_superuser) return true;
-        if (permissions.length > 0) return permissions.includes(code);
-        return user.role === 'admin';
-    };
-
-    const hasAnyPermission = (codes: string[]): boolean => codes.some(hasPermission);
+    const hasPermission = (code: string): boolean => evaluatePermission(typedUser, code);
+    const hasAnyPermission = (codes: string[]): boolean => evaluateAnyPermission(typedUser, codes);
 
     return {
         permissions,
-        roleName: (user as any)?.school_role_name || user?.role || '',
+        roleName: typedUser?.school_role_name || typedUser?.role || '',
         hasPermission,
         hasAnyPermission,
     };

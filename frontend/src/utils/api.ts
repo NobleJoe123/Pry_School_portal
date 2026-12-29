@@ -5,10 +5,15 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api
 // Token Base
 
 let _accessToken: string | null = null;
+let _authFailureHandled = false;
 
 export const AccessToken = {
     get: () => _accessToken,
-    set: (token: string) => (_accessToken = token),
+    set: (token: string) => {
+        _accessToken = token;
+        _authFailureHandled = false;
+        return token;
+    },
     clear: () => (_accessToken = null),
 };
 
@@ -23,6 +28,10 @@ export const setOnAuthFailure = (cb: AuthFailureCallback) => {
 
 export const handleAuthFailure = () => {
     AccessToken.clear();
+    if (_authFailureHandled) {
+        return;
+    }
+    _authFailureHandled = true;
     if (_onAuthFailure) {
         try {
             _onAuthFailure();
@@ -36,7 +45,9 @@ export const handleAuthFailure = () => {
         const isPublic = publicPaths.some(p => path === p || path.startsWith('/enrol') || path.startsWith('/register'));
         if (!isPublic) {
             const redirectUrl = path.startsWith('/admin') ? '/admin/login' : '/login';
-            window.location.href = redirectUrl;
+            if (window.location.pathname !== redirectUrl) {
+                window.location.href = redirectUrl;
+            }
         }
     }
 };
@@ -54,10 +65,18 @@ export const refreshAccessToken = async (): Promise<string | null> => {
         const timeoutId = setTimeout(() => controller.abort(), 10000);
 
         try {
+            const refreshHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+            if (typeof window !== 'undefined') {
+                const urlSlug = new URLSearchParams(window.location.search).get('school');
+                const activeSlug = urlSlug || localStorage.getItem('skulify_school_slug');
+                if (activeSlug) {
+                    refreshHeaders['X-School-Slug'] = activeSlug;
+                }
+            }
             const res = await fetch(`${API_BASE}/auth/token/refresh/`, {
                 method: 'POST',
                 credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
+                headers: refreshHeaders,
                 signal: controller.signal,
             });
 
@@ -68,6 +87,10 @@ export const refreshAccessToken = async (): Promise<string | null> => {
 
             const data = await res.json();
             const newToken: string = data.access_token;
+            if (!newToken) {
+                handleAuthFailure();
+                return null;
+            }
             AccessToken.set(newToken);
             return newToken;
         } catch {
@@ -237,6 +260,7 @@ export const endpoints = {
         list: '/auth/parents/',
         detail: (id: string) => `/auth/parents/${id}/`,
         linkStudents: '/auth/parents/link_students/',
+        idDocument: (id: string) => `/auth/parents/${id}/id-document/`,
     },
 
     academics: {
@@ -257,6 +281,7 @@ export const endpoints = {
         materials: '/academics/materials/',
         materialDetail: (id: string) => `/academics/materials/${id}/`,
         materialSetStatus: (id: string) => `/academics/materials/${id}/set-status/`,
+        materialDownload: (id: string) => `/academics/materials/${id}/download/`,
         behaviorNotes: '/academics/behavior-notes/',
         behaviorNoteDetail: (id: string) => `/academics/behavior-notes/${id}/`,
         examHalls: '/academics/exam-halls/',

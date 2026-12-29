@@ -8,6 +8,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
 from accounts.permissions import IsAdminOrReadOnly, IsTeacherOrAdminWrite
+from tenants.permissions import HasSchoolPermissionOrReadOnly, HasSchoolPermissionOrReadOnlyAllowAny
 from tenants.mixins import TenantScopedViewSetMixin
 from finance.services import bill_enrolled_students_for_term
 
@@ -16,6 +17,7 @@ from .models import (
     AcademicYear, Term, ClassLevel, SchoolClass, Subject,
     AssessmentType, Assessment, StudentScore, ReportCard,
     SchoolEvent, LessonMaterial, BehaviorNote, ExamHall, ClassHistoryAccess,
+    StudentClassHistory,
 )
 from .serializers import (
     AcademicYearSerializer, TermSerializer,
@@ -23,6 +25,7 @@ from .serializers import (
     AssessmentTypeSerializer, AssessmentSerializer, StudentScoreSerializer,
     ReportCardSerializer, SchoolEventSerializer, LessonMaterialSerializer,
     BehaviorNoteSerializer, ExamHallSerializer, ClassHistoryAccessSerializer,
+    StudentClassHistorySerializer,
 )
 
 class IsAdminOrReadOnlyAllowAny(BasePermission):
@@ -57,7 +60,8 @@ def resolve_term_id(term_id_param, school=None):
 class AcademicYearViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = AcademicYear.objects.all()
     serializer_class = AcademicYearSerializer
-    permission_classes = [IsAdminOrReadOnlyAllowAny]
+    permission_classes = [HasSchoolPermissionOrReadOnlyAllowAny]
+    write_permission = 'academics.manage'
     tenant_field = 'school'
 
     @action(detail=True, methods=['post'], url_path='set-current')
@@ -206,8 +210,10 @@ class AcademicYearViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 if not curr_class or not curr_class.level:
                     continue
 
+                from academics.services import record_student_class_history
                 curr_numeric = curr_class.level.numeric_level
                 if curr_numeric >= max_level_num or '6' in curr_class.level.name:
+                    record_student_class_history(sp.user, curr_class, status='graduated')
                     sp.status = 'graduated'
                     sp.current_class = None
                     sp.save(update_fields=['status', 'current_class'])
@@ -238,8 +244,10 @@ class AcademicYearViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                                 level=next_level,
                                 academic_year=target_year
                             )
+                        record_student_class_history(sp.user, curr_class, status='promoted')
                         sp.current_class = target_cls
                         sp.save(update_fields=['current_class'])
+                        record_student_class_history(sp.user, target_cls, status='enrolled')
                         promoted_count += 1
 
             # Activate target academic year within its school
@@ -321,7 +329,8 @@ class AcademicYearViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 class TermViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = Term.objects.all()
     serializer_class = TermSerializer
-    permission_classes = [IsAdminOrReadOnlyAllowAny]
+    permission_classes = [HasSchoolPermissionOrReadOnlyAllowAny]
+    write_permission = 'academics.manage'
     tenant_field = 'academic_year__school'
 
     @action(detail=True, methods=['post'], url_path='set-current')
@@ -450,36 +459,42 @@ class TermViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 class ClassLevelViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = ClassLevel.objects.all()
     serializer_class = ClassLevelSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
 
 class SchoolClassViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = SchoolClass.objects.all()
     serializer_class = SchoolClassSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
 
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-        # Teachers only see their own class; admins see all
-        if user.is_authenticated and user.role == 'teacher':
+        # Teachers without academics.manage only see their own class; admins / exam officers see all
+        can_manage = hasattr(user, 'has_school_permission') and user.has_school_permission('academics.manage')
+        if user.is_authenticated and user.role == 'teacher' and not can_manage:
             queryset = queryset.filter(teacher=user)
         return queryset
 
 class SubjectViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = Subject.objects.all()
     serializer_class = SubjectSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
 
 class AssessmentTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = AssessmentType.objects.all()
     serializer_class = AssessmentTypeSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
     tenant_field = 'school'
 
 class AssessmentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = Assessment.objects.all()
     serializer_class = AssessmentSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
     tenant_field = 'school_class__school'
 
 class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -583,9 +598,15 @@ class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if subject_id:
             queryset = queryset.filter(assessment__subject_id=subject_id)
             
-        term_id = resolve_term_id(self.request.query_params.get('term'), school=self.get_active_school())
-        if term_id:
-            queryset = queryset.filter(assessment__term_id=term_id)
+        term_param = self.request.query_params.get('term')
+        if term_param:
+            term_id = resolve_term_id(term_param, school=self.get_active_school())
+            if term_id:
+                queryset = queryset.filter(assessment__term_id=term_id)
+        elif not self.kwargs.get('pk'):
+            term_id = resolve_term_id(None, school=self.get_active_school())
+            if term_id:
+                queryset = queryset.filter(assessment__term_id=term_id)
             
         assessment_type_id = self.request.query_params.get('assessment_type')
         if assessment_type_id:
@@ -665,14 +686,14 @@ class StudentScoreViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             return Response({'error': 'One or more students do not belong to this school.'}, status=status.HTTP_400_BAD_REQUEST)
 
         # Pre-validate EVERY record (class enrollment + score bounds) before committing anything
+        from academics.services import student_belongs_to_class
         max_score_dec = Decimal(str(assessment_type_obj.max_score))
         record_errors = []
         validated_records = []
         for idx, record in enumerate(records):
             sid = str(record['student_id'])
             student_obj = valid_students_map[sid]
-            profile = getattr(student_obj, 'student_profile', None)
-            if not profile or profile.current_class_id != school_class_obj.id:
+            if not student_belongs_to_class(student_obj, school_class_obj):
                 record_errors.append({
                     'index': idx,
                     'student_id': sid,
@@ -910,30 +931,66 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if school_class_id:
             queryset = queryset.filter(student__student_profile__current_class_id=school_class_id)
             
-        term_id = resolve_term_id(self.request.query_params.get('term'), school=self.get_active_school())
-        if term_id:
-            queryset = queryset.filter(term_id=term_id)
+        term_param = self.request.query_params.get('term')
+        if term_param:
+            term_id = resolve_term_id(term_param, school=self.get_active_school())
+            if term_id:
+                queryset = queryset.filter(term_id=term_id)
+        elif not self.kwargs.get('pk'):
+            term_id = resolve_term_id(None, school=self.get_active_school())
+            if term_id:
+                queryset = queryset.filter(term_id=term_id)
 
         return queryset
 
+    def _lock_students(self, student_ids):
+        from accounts.models import User as PortalUser
+        ordered_ids = sorted({str(sid) for sid in student_ids if sid})
+        if ordered_ids:
+            list(PortalUser.objects.select_for_update().filter(id__in=ordered_ids).order_by('id'))
+
+    def _can_publish_reports(self, user):
+        if hasattr(user, 'has_school_permission'):
+            return user.has_school_permission('reports.publish')
+        return getattr(user, 'role', None) == 'admin' or user.is_staff
+
     def perform_create(self, serializer):
+        from academics.services import validate_and_calculate_report_card
+
         student = serializer.validated_data.get('student')
+        term = serializer.validated_data.get('term')
+        publishing = bool(serializer.validated_data.get('is_published', False))
         if student:
             self._assert_teacher_owns_student_class(self.request.user, student)
-        report_card = serializer.save()
+        if publishing and not self._can_publish_reports(self.request.user):
+            raise PermissionDenied("You do not have permission to publish report cards.")
+
+        with transaction.atomic():
+            if student:
+                self._lock_students([student.id])
+            if publishing:
+                validate_and_calculate_report_card(student, term)
+            report_card = serializer.save()
         send_report_card_notifications(report_card, self.request.user, is_new=True, was_published=False)
 
     def perform_update(self, serializer):
+        from academics.services import validate_and_calculate_report_card
+
         old_instance = self.get_object()
         self._assert_teacher_owns_student_class(self.request.user, old_instance.student)
-        from accounts.models import User as PortalUser
+        publishing = bool(serializer.validated_data.get('is_published', False))
+        if publishing and not self._can_publish_reports(self.request.user):
+            raise PermissionDenied("You do not have permission to publish report cards.")
+
         with transaction.atomic():
-            list(PortalUser.objects.select_for_update().filter(id=old_instance.student_id))
+            self._lock_students([old_instance.student_id])
             locked_rc = ReportCard.objects.select_for_update().get(pk=old_instance.pk)
             if locked_rc.is_published:
                 raise ValidationError({
                     'error': 'Published report cards are locked. Reopen the report card explicitly with a reason before modifying.'
                 })
+            if publishing:
+                validate_and_calculate_report_card(locked_rc.student, locked_rc.term)
             was_published = locked_rc.is_published
             report_card = serializer.save()
         send_report_card_notifications(report_card, self.request.user, is_new=False, was_published=was_published)
@@ -979,6 +1036,7 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             )
 
         with transaction.atomic():
+            self._lock_students([report_card.student_id])
             locked_rc = ReportCard.objects.select_for_update().get(pk=report_card.pk)
             if not locked_rc.is_published:
                 return Response(
@@ -1014,6 +1072,8 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if not can_publish:
             return Response({'error': 'You do not have permission to publish report cards.'}, status=status.HTTP_403_FORBIDDEN)
 
+        from academics.services import validate_and_calculate_report_card
+
         data = request.data
         records = data.get('records', [])  # list of {student_id, admin_remarks, is_published}
         school = self.get_active_school()
@@ -1023,23 +1083,23 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if not term_id:
             return Response({'error': 'No current term configured.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if school and not scope_qs_by_tenant(Term.objects.filter(id=term_id), request, school, 'academic_year__school').exists():
+        term_obj = scope_qs_by_tenant(Term.objects.filter(id=term_id), request, school, 'academic_year__school').first()
+        if not term_obj:
             return Response({'error': 'Term not found in this school.'}, status=status.HTTP_404_NOT_FOUND)
 
         from accounts.models import User as PortalUser
         student_ids = [r['student_id'] for r in records if r.get('student_id')]
-        valid_students_qs = PortalUser.objects.filter(id__in=student_ids, role='student')
+        valid_students_qs = PortalUser.objects.filter(id__in=student_ids, role='student').select_related('student_profile__current_class')
         if school:
             valid_students_qs = scope_qs_by_tenant(valid_students_qs, request, school, 'school')
-        valid_student_ids = {str(u.id) for u in valid_students_qs}
-        if len(valid_student_ids) != len(set(str(sid) for sid in student_ids)):
+        valid_students_map = {str(u.id): u for u in valid_students_qs}
+        if len(valid_students_map) != len(set(str(sid) for sid in student_ids)):
             return Response({'error': 'One or more students do not belong to this school.'}, status=status.HTTP_400_BAD_REQUEST)
 
         updated_count = 0
+        published_notifications = []
         with transaction.atomic():
-            ordered_ids = sorted({str(sid) for sid in student_ids})
-            if ordered_ids:
-                list(PortalUser.objects.select_for_update().filter(id__in=ordered_ids).order_by('id'))
+            self._lock_students(student_ids)
             locked_student_ids = list(
                 ReportCard.objects.select_for_update().filter(
                     student_id__in=student_ids,
@@ -1052,6 +1112,28 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                     {
                         'error': 'Cannot modify already-published report cards via bulk publish. Reopen them explicitly first.',
                         'locked_student_ids': [str(sid) for sid in locked_student_ids],
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Validate ALL records slated for publication BEFORE writing any report card (no partial publication)
+            validation_errors = []
+            for idx, record in enumerate(records):
+                if record.get('is_published', False):
+                    sid = str(record['student_id'])
+                    try:
+                        validate_and_calculate_report_card(valid_students_map[sid], term_obj)
+                    except ValidationError as exc:
+                        validation_errors.append({
+                            'index': idx,
+                            'student_id': sid,
+                            'errors': exc.detail,
+                        })
+            if validation_errors:
+                return Response(
+                    {
+                        'error': 'Bulk publication validation failed; no report cards were published.',
+                        'validation_errors': validation_errors,
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
@@ -1073,8 +1155,11 @@ class ReportCardViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                     term_id=term_id,
                     defaults=defaults
                 )
-                send_report_card_notifications(rc, request.user, is_new=created, was_published=was_published)
+                published_notifications.append((rc, created, was_published))
                 updated_count += 1
+
+        for rc, created, was_published in published_notifications:
+            send_report_card_notifications(rc, request.user, is_new=created, was_published=was_published)
 
         return Response({'message': f'Successfully updated {updated_count} report cards.'})
 
@@ -1095,8 +1180,24 @@ class LessonMaterialViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         user = self.request.user
 
         if user.role == 'teacher':
-            qs = qs.filter(teacher=user)
-        # admin & other roles see all
+            can_manage = hasattr(user, 'has_school_permission') and user.has_school_permission('academics.manage')
+            if not can_manage:
+                qs = qs.filter(teacher=user)
+        elif user.role == 'student':
+            profile = getattr(user, 'student_profile', None)
+            if profile and profile.current_class_id:
+                qs = qs.filter(status='approved', school_class_id=profile.current_class_id)
+            else:
+                return qs.none()
+        elif user.role == 'parent':
+            child_class_ids = list(
+                user.children.exclude(current_class__isnull=True).values_list('current_class_id', flat=True)
+            )
+            if child_class_ids:
+                qs = qs.filter(status='approved', school_class_id__in=child_class_ids)
+            else:
+                return qs.none()
+        # admin & staff with academics.manage see all school materials
 
         # Optional filter params
         status_filter = self.request.query_params.get('status')
@@ -1132,32 +1233,108 @@ class LessonMaterialViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         school = self.get_active_school()
+        user = self.request.user
+        school_class = serializer.validated_data.get('school_class')
+        subject = serializer.validated_data.get('subject')
         term = serializer.validated_data.get('term')
+
+        if school:
+            if school_class and school_class.school_id != school.id:
+                raise PermissionDenied("Class does not belong to your school.")
+            if subject and subject.school_id != school.id:
+                raise PermissionDenied("Subject does not belong to your school.")
+            if term and term.academic_year and term.academic_year.school_id != school.id:
+                raise PermissionDenied("Term does not belong to your school.")
+
+        if getattr(user, 'role', None) == 'teacher':
+            can_manage = hasattr(user, 'has_school_permission') and user.has_school_permission('academics.manage')
+            if not can_manage and (not school_class or school_class.teacher_id != user.id):
+                raise PermissionDenied("You can only upload lesson materials for your assigned class.")
+
         if not term:
             term_qs = Term.objects.filter(is_current=True)
             if school:
                 term_qs = term_qs.filter(academic_year__school=school)
             term = term_qs.first()
-        serializer.save(teacher=self.request.user, term=term)
+        serializer.save(teacher=user, term=term)
 
     def perform_update(self, serializer):
         # Teachers can edit their own materials until admin approval.
         instance = self.get_object()
         user = self.request.user
-        if user.role == 'teacher':
-            from rest_framework.exceptions import PermissionDenied, ValidationError
-            if instance.teacher != user:
-                raise PermissionDenied("You can only edit your own materials.")
-            if instance.status == 'approved':
-                raise PermissionDenied("Approved materials cannot be edited.")
-        serializer.save()
+        school = self.get_active_school()
+        next_class = serializer.validated_data.get('school_class', instance.school_class)
+        next_subject = serializer.validated_data.get('subject', instance.subject)
+
+        if school:
+            if next_class and next_class.school_id != school.id:
+                raise PermissionDenied("Class does not belong to your school.")
+            if next_subject and next_subject.school_id != school.id:
+                raise PermissionDenied("Subject does not belong to your school.")
+
+        if getattr(user, 'role', None) == 'teacher':
+            can_manage = hasattr(user, 'has_school_permission') and user.has_school_permission('academics.manage')
+            if not can_manage:
+                if instance.teacher != user:
+                    raise PermissionDenied("You can only edit your own materials.")
+                if instance.status == 'approved':
+                    raise PermissionDenied("Approved materials cannot be edited.")
+                if not next_class or next_class.teacher_id != user.id:
+                    raise PermissionDenied("You can only assign lesson materials to your own class.")
+
+        from portal.media import schedule_storage_cleanup, safe_delete_storage_file
+        old_file_name = instance.file.name if instance.file else ''
+        storage = instance.file.storage if instance.file else None
+        replacing_file = 'file' in serializer.validated_data
+        try:
+            with transaction.atomic():
+                saved = serializer.save()
+                new_file_name = saved.file.name if saved.file else ''
+                if replacing_file and old_file_name and old_file_name != new_file_name:
+                    schedule_storage_cleanup(storage or (saved.file.storage if saved.file else None), old_file_name)
+        except Exception:
+            new_file = getattr(instance, 'file', None)
+            new_name = getattr(new_file, 'name', '') or ''
+            if replacing_file and new_name and new_name != old_file_name:
+                safe_delete_storage_file(getattr(new_file, 'storage', None) or storage, new_name)
+            raise
 
     def perform_destroy(self, instance):
         user = self.request.user
-        if user.role == 'teacher' and instance.teacher != user:
-            from rest_framework.exceptions import PermissionDenied, ValidationError
-            raise PermissionDenied("You can only delete your own materials.")
-        instance.delete()
+        if getattr(user, 'role', None) == 'teacher':
+            can_manage = hasattr(user, 'has_school_permission') and user.has_school_permission('academics.manage')
+            if not can_manage:
+                if instance.teacher != user:
+                    raise PermissionDenied("You can only delete your own materials.")
+                if instance.status == 'approved':
+                    raise PermissionDenied("Approved materials cannot be deleted.")
+        from portal.media import schedule_storage_cleanup
+        old_file_name = instance.file.name if instance.file else ''
+        storage = instance.file.storage if instance.file else None
+        with transaction.atomic():
+            instance.delete()
+            if old_file_name:
+                schedule_storage_cleanup(storage, old_file_name)
+
+    @action(detail=True, methods=['get'], url_path='download')
+    def download(self, request, pk=None):
+        """Generate an authorized, time-limited download URL for a lesson material file."""
+        from portal.media import generate_private_download_url
+        instance = self.get_object()
+        school_id = getattr(getattr(instance, 'school_class', None), 'school_id', None)
+        try:
+            payload = generate_private_download_url(
+                request,
+                field_file=instance.file,
+                resource_type='lesson_material',
+                object_id=str(instance.id),
+                field_name='file',
+                school_id=str(school_id) if school_id else None,
+                user_id=str(request.user.id),
+            )
+        except FileNotFoundError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        return Response(payload, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['patch'], url_path='set-status')
     def set_status(self, request, pk=None):
@@ -1188,15 +1365,25 @@ class LessonMaterialViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 class SchoolEventViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = SchoolEvent.objects.all()
     serializer_class = SchoolEventSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
     tenant_field = 'term__academic_year__school'
 
     def get_queryset(self):
         queryset = super().get_queryset()
         
-        # Non-admins can only see published events
+        # Users without academics.manage can only see published events
         user = self.request.user
-        if user and user.role != 'admin':
+        can_manage = (
+            user
+            and user.is_authenticated
+            and (
+                user.has_school_permission('academics.manage')
+                if hasattr(user, 'has_school_permission')
+                else user.role == 'admin'
+            )
+        )
+        if not can_manage:
             queryset = queryset.filter(is_published=True)
         
         school = self.get_active_school()
@@ -1212,32 +1399,77 @@ class SchoolEventViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return queryset
 
 
-# ── Unified Grading Scale ─────────────────────────────────────────────────────
-UNIFIED_GRADING_SCALE = [
-    {'grade': 'A', 'min_score': 75, 'max_score': 100, 'remark': 'Excellent', 'color': '#16a34a'},
-    {'grade': 'B', 'min_score': 65, 'max_score': 74, 'remark': 'Good', 'color': '#2563eb'},
-    {'grade': 'C', 'min_score': 55, 'max_score': 64, 'remark': 'Credit', 'color': '#7c3aed'},
-    {'grade': 'D', 'min_score': 45, 'max_score': 54, 'remark': 'Pass', 'color': '#d97706'},
-    {'grade': 'F', 'min_score': 0, 'max_score': 44, 'remark': 'Fail', 'color': '#dc2626'},
-]
+# ── Grading Scale (Per-School Configurable with Default Fallback) ───────────────
+from academics.services import (
+    DEFAULT_GRADING_SCALE as UNIFIED_GRADING_SCALE,
+    calculate_grade_for_score,
+    get_grading_scale_for_school,
+    validate_grading_scale,
+)
 
-def calculate_grade_backend(score):
-    if score is None:
-        return {'grade': '—', 'remark': '—', 'color': '#64748b'}
-    try:
-        val = float(score)
-    except (ValueError, TypeError):
-        return {'grade': '—', 'remark': '—', 'color': '#64748b'}
-    for item in UNIFIED_GRADING_SCALE:
-        if val >= item['min_score']:
-            return item
-    return UNIFIED_GRADING_SCALE[-1]
 
-@api_view(['GET'])
+def calculate_grade_backend(score, school=None):
+    return calculate_grade_for_score(score, school=school)
+
+
+@api_view(['GET', 'PUT', 'PATCH'])
 @permission_classes([AllowAny])
 def grading_scale_view(request):
-    """Unified grading scale used across reports, scores, and dashboards."""
-    return Response({'scale': UNIFIED_GRADING_SCALE})
+    """
+    GET: Returns the active school's configured grading scale (or default).
+    PUT/PATCH: Updates the active school's grading scale (requires `settings.manage`).
+    """
+    user = getattr(request, 'user', None)
+    is_auth = bool(user and getattr(user, 'is_authenticated', False))
+    is_platform = is_auth and (getattr(user, 'is_platform_admin', False) or user.is_superuser)
+
+    school = (
+        user.school
+        if (is_auth and not is_platform and getattr(user, 'school_id', None))
+        else getattr(request, 'tenant', None)
+    )
+
+    if request.method == 'GET':
+        return Response({
+            'school_id': str(school.id) if school else None,
+            'scale': get_grading_scale_for_school(school),
+        })
+
+    if not is_auth:
+        return Response({'error': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+    can_manage = (
+        user.has_school_permission('settings.manage')
+        if hasattr(user, 'has_school_permission')
+        else (getattr(user, 'role', None) == 'admin' or user.is_staff)
+    )
+    if not can_manage:
+        return Response(
+            {'error': 'You do not have permission to configure the grading scale.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if not school:
+        return Response({'error': 'Active school context is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    raw_scale = request.data.get('scale', request.data.get('grading_scale'))
+    if raw_scale is None:
+        return Response({'error': 'scale field is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    normalized = validate_grading_scale(raw_scale)
+
+    from tenants.models import SchoolSettings, DEFAULT_ENABLED_MODULES
+    school_settings, _ = SchoolSettings.objects.get_or_create(
+        school=school,
+        defaults={'enabled_modules': list(DEFAULT_ENABLED_MODULES)},
+    )
+    school_settings.grading_scale = normalized
+    school_settings.save(update_fields=['grading_scale', 'updated_at'])
+
+    return Response({
+        'school_id': str(school.id),
+        'scale': get_grading_scale_for_school(school),
+    }, status=status.HTTP_200_OK)
 
 
 # ── Behavior Notes ────────────────────────────────────────────────────────────
@@ -1277,10 +1509,11 @@ class BehaviorNoteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
 # ── Exam Halls (Admission Enrolments) ─────────────────────────────────────────
 class ExamHallViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
-    """CRUD for Admission Examination Halls (Admin write, authenticated/public read)."""
+    """CRUD for Admission Examination Halls (academics.manage write, authenticated/public read)."""
     queryset = ExamHall.objects.all()
     serializer_class = ExamHallSerializer
-    permission_classes = [IsAdminOrReadOnlyAllowAny]
+    permission_classes = [HasSchoolPermissionOrReadOnlyAllowAny]
+    write_permission = 'academics.manage'
 
     @action(detail=True, methods=['post'], url_path='set-default')
     def set_default(self, request, pk=None):
@@ -1299,7 +1532,8 @@ class ClassHistoryAccessViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
     """
     queryset = ClassHistoryAccess.objects.select_related('academic_year', 'term', 'school_class', 'enabled_by').all()
     serializer_class = ClassHistoryAccessSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [HasSchoolPermissionOrReadOnly]
+    write_permission = 'academics.manage'
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -1316,3 +1550,45 @@ class ClassHistoryAccessViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
     def perform_create(self, serializer):
         school = self.get_active_school()
         serializer.save(enabled_by=self.request.user, school=school)
+
+
+class StudentClassHistoryViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
+    """
+    Read-only view of historical pupil class assignments across academic years.
+    Strictly school-scoped and role-scoped.
+    """
+    queryset = StudentClassHistory.objects.select_related(
+        'student', 'student__student_profile', 'school_class', 'academic_year'
+    ).all()
+    serializer_class = StudentClassHistorySerializer
+    permission_classes = [IsAuthenticated]
+    tenant_field = 'school'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = self.request.user
+        role = getattr(user, 'role', None)
+        if role == 'admin' or getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False):
+            pass
+        elif role == 'teacher':
+            from django.db.models import Q
+            qs = qs.filter(
+                Q(school_class__teacher=user) | Q(student__student_profile__current_class__teacher=user)
+            ).distinct()
+        elif role == 'parent':
+            qs = qs.filter(student__student_profile__parent=user)
+        elif role == 'student':
+            qs = qs.filter(student=user)
+        else:
+            return qs.none()
+
+        student_id = self.request.query_params.get('student')
+        if student_id:
+            qs = qs.filter(student_id=student_id)
+        academic_year_id = self.request.query_params.get('academic_year')
+        if academic_year_id:
+            qs = qs.filter(academic_year_id=academic_year_id)
+        school_class_id = self.request.query_params.get('school_class')
+        if school_class_id:
+            qs = qs.filter(school_class_id=school_class_id)
+        return qs

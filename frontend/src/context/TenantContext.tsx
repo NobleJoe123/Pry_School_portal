@@ -153,6 +153,13 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         refreshTenant();
+        const onTenantChanged = () => {
+            refreshTenant();
+        };
+        window.addEventListener('skulify:tenant-changed', onTenantChanged);
+        return () => {
+            window.removeEventListener('skulify:tenant-changed', onTenantChanged);
+        };
     }, [refreshTenant]);
 
     useEffect(() => {

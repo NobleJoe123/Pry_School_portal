@@ -68,6 +68,22 @@ class ReportCardTests(APITestCase):
             current_class=self.school_class
         )
 
+        # Configure complete 100%-weighted assessments & scores so valid publication tests pass M2-ACD-003
+        from academics.models import Subject, AssessmentType, Assessment, StudentScore
+        self.base_subject = Subject.objects.create(name="English Language", code="ENG-RC1", level=self.level)
+        self.base_at_1 = AssessmentType.objects.create(name="Coursework", max_score=40, weight=40)
+        self.base_at_2 = AssessmentType.objects.create(name="Term Exam", max_score=60, weight=60)
+        self.base_ass_1 = Assessment.objects.create(
+            name="Coursework 1", assessment_type=self.base_at_1,
+            school_class=self.school_class, subject=self.base_subject, term=self.term,
+        )
+        self.base_ass_2 = Assessment.objects.create(
+            name="Term Exam 1", assessment_type=self.base_at_2,
+            school_class=self.school_class, subject=self.base_subject, term=self.term,
+        )
+        StudentScore.objects.create(student=self.student, assessment=self.base_ass_1, score_obtained=30)
+        StudentScore.objects.create(student=self.student, assessment=self.base_ass_2, score_obtained=48)
+
         # Create base report card
         self.report_card = ReportCard.objects.create(
             student=self.student,
@@ -179,8 +195,8 @@ class ReportCardTests(APITestCase):
         res_published = self.client.get(scores_url)
         self.assertEqual(res_published.status_code, status.HTTP_200_OK)
         results = res_published.data.get('results', res_published.data)
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['id'], str(score.id))
+        result_ids = [r['id'] for r in results]
+        self.assertIn(str(score.id), result_ids)
 
     def test_transition_vacation_sends_notification_with_next_term_resumption(self):
         from accounts.models import Notification
@@ -839,6 +855,799 @@ class ScoreBoundsAndAssessmentValidationTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         score.refresh_from_db()
         self.assertEqual(score.score_obtained, 15)
+
+
+class ReportCardCalculationAndPublicationTests(APITestCase):
+    """M2-ACD-003: Weighted Decimal calculations, exact 100% weight & score completeness gates, atomicity & concurrency."""
+
+    def setUp(self):
+        from datetime import date
+        from decimal import Decimal
+        from academics.models import ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore
+        from accounts.models import StudentProfile
+        from tenants.models import School, SchoolBranding, SchoolRole, seed_default_roles_for_school
+
+        self.school_a = School.objects.create(name="Alpha Calc", slug="alpha-calc", status="active")
+        self.school_b = School.objects.create(name="Beta Calc", slug="beta-calc", status="active")
+        SchoolBranding.objects.create(school=self.school_a)
+        SchoolBranding.objects.create(school=self.school_b)
+        seed_default_roles_for_school(self.school_a)
+        seed_default_roles_for_school(self.school_b)
+
+        bursar_role = SchoolRole.objects.get(school=self.school_a, slug="bursar")
+        exam_role = SchoolRole.objects.get(school=self.school_a, slug="exam-officer")
+        teacher_role = SchoolRole.objects.get(school=self.school_a, slug="class-teacher")
+
+        self.admin_a = User.objects.create_user(
+            email="admin_a@calc.edu", username="admin_a_calc", password="Password123!",
+            first_name="Admin", last_name="A", role="admin", is_staff=True, school=self.school_a,
+        )
+        self.admin_b = User.objects.create_user(
+            email="admin_b@calc.edu", username="admin_b_calc", password="Password123!",
+            first_name="Admin", last_name="B", role="admin", is_staff=True, school=self.school_b,
+        )
+        self.bursar_a = User.objects.create_user(
+            email="bursar_a@calc.edu", username="bursar_a_calc", password="Password123!",
+            first_name="Bursar", last_name="A", role="admin", is_staff=True,
+            school=self.school_a, school_role=bursar_role,
+        )
+        self.exam_officer_a = User.objects.create_user(
+            email="exam_a@calc.edu", username="exam_a_calc", password="Password123!",
+            first_name="Exam", last_name="A", role="teacher",
+            school=self.school_a, school_role=exam_role,
+        )
+        self.teacher_a = User.objects.create_user(
+            email="teacher_a@calc.edu", username="teacher_a_calc", password="Password123!",
+            first_name="Teacher", last_name="A", role="teacher",
+            school=self.school_a, school_role=teacher_role,
+        )
+
+        self.year_a = AcademicYear.objects.create(
+            school=self.school_a, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=True
+        )
+        self.term_a = Term.objects.create(
+            academic_year=self.year_a, name="1st Term", start_date=date(2026, 9, 1), end_date=date(2026, 12, 15), is_current=True
+        )
+        self.year_b = AcademicYear.objects.create(
+            school=self.school_b, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=True
+        )
+        self.term_b = Term.objects.create(
+            academic_year=self.year_b, name="1st Term", start_date=date(2026, 9, 1), end_date=date(2026, 12, 15), is_current=True
+        )
+
+        self.lvl_a = ClassLevel.objects.create(school=self.school_a, name="Primary 3", numeric_level=3)
+        self.lvl_b = ClassLevel.objects.create(school=self.school_b, name="Primary 3", numeric_level=3)
+        self.class_a = SchoolClass.objects.create(
+            school=self.school_a, name="Primary 3A", level=self.lvl_a, teacher=self.teacher_a, academic_year=self.year_a
+        )
+        self.class_b = SchoolClass.objects.create(
+            school=self.school_b, name="Primary 3B", level=self.lvl_b, academic_year=self.year_b
+        )
+
+        self.s1 = User.objects.create_user(
+            email="s1@calc.edu", username="s1_calc", password="Password123!",
+            first_name="Ada", last_name="One", role="student", school=self.school_a,
+        )
+        self.s2 = User.objects.create_user(
+            email="s2@calc.edu", username="s2_calc", password="Password123!",
+            first_name="Bola", last_name="Two", role="student", school=self.school_a,
+        )
+        self.s3 = User.objects.create_user(
+            email="s3@calc.edu", username="s3_calc", password="Password123!",
+            first_name="Chidi", last_name="Three", role="student", school=self.school_a,
+        )
+        self.sb = User.objects.create_user(
+            email="sb@calc.edu", username="sb_calc", password="Password123!",
+            first_name="Zainab", last_name="Beta", role="student", school=self.school_b,
+        )
+        StudentProfile.objects.create(user=self.s1, admission_number="CALC-A-1", current_class=self.class_a)
+        StudentProfile.objects.create(user=self.s2, admission_number="CALC-A-2", current_class=self.class_a)
+        StudentProfile.objects.create(user=self.s3, admission_number="CALC-A-3", current_class=self.class_a)
+        StudentProfile.objects.create(user=self.sb, admission_number="CALC-B-1", current_class=self.class_b)
+
+        # School A: custom non-hardcoded 3-part weighting 25% + 25% + 50% = 100% with non-100 max scores
+        self.subj_a = Subject.objects.create(school=self.school_a, name="Mathematics", code="MTH-C1", level=self.lvl_a)
+        self.at_a1 = AssessmentType.objects.create(school=self.school_a, name="Lab", max_score=20, weight=Decimal("25.00"))
+        self.at_a2 = AssessmentType.objects.create(school=self.school_a, name="Quiz", max_score=40, weight=Decimal("25.00"))
+        self.at_a3 = AssessmentType.objects.create(school=self.school_a, name="Project", max_score=50, weight=Decimal("50.00"))
+
+        self.ass_a1 = Assessment.objects.create(name="Lab 1", assessment_type=self.at_a1, school_class=self.class_a, subject=self.subj_a, term=self.term_a)
+        self.ass_a2 = Assessment.objects.create(name="Quiz 1", assessment_type=self.at_a2, school_class=self.class_a, subject=self.subj_a, term=self.term_a)
+        self.ass_a3 = Assessment.objects.create(name="Project 1", assessment_type=self.at_a3, school_class=self.class_a, subject=self.subj_a, term=self.term_a)
+
+        # School B: independent 30% + 70% = 100%
+        self.subj_b = Subject.objects.create(school=self.school_b, name="Science", code="SCI-B1", level=self.lvl_b)
+        self.at_b1 = AssessmentType.objects.create(school=self.school_b, name="Continuous", max_score=30, weight=Decimal("30.00"))
+        self.at_b2 = AssessmentType.objects.create(school=self.school_b, name="Final", max_score=70, weight=Decimal("70.00"))
+        self.ass_b1 = Assessment.objects.create(name="Cont 1", assessment_type=self.at_b1, school_class=self.class_b, subject=self.subj_b, term=self.term_b)
+        self.ass_b2 = Assessment.objects.create(name="Final 1", assessment_type=self.at_b2, school_class=self.class_b, subject=self.subj_b, term=self.term_b)
+
+        # Complete scores for s1: (15/20)*25 + (36/40)*25 + (45/50)*50 = 18.75 + 22.50 + 45.00 = 86.25
+        self.sc_s1_1 = StudentScore.objects.create(student=self.s1, assessment=self.ass_a1, score_obtained=Decimal("15.00"))
+        self.sc_s1_2 = StudentScore.objects.create(student=self.s1, assessment=self.ass_a2, score_obtained=Decimal("36.00"))
+        self.sc_s1_3 = StudentScore.objects.create(student=self.s1, assessment=self.ass_a3, score_obtained=Decimal("45.00"))
+
+        # Complete tied scores for s2 (= 86.25) and lower for s3 (= 50.00)
+        StudentScore.objects.create(student=self.s2, assessment=self.ass_a1, score_obtained=Decimal("15.00"))
+        StudentScore.objects.create(student=self.s2, assessment=self.ass_a2, score_obtained=Decimal("36.00"))
+        StudentScore.objects.create(student=self.s2, assessment=self.ass_a3, score_obtained=Decimal("45.00"))
+
+        StudentScore.objects.create(student=self.s3, assessment=self.ass_a1, score_obtained=Decimal("10.00"))
+        StudentScore.objects.create(student=self.s3, assessment=self.ass_a2, score_obtained=Decimal("20.00"))
+        StudentScore.objects.create(student=self.s3, assessment=self.ass_a3, score_obtained=Decimal("25.00"))
+
+        # School B complete scores for sb: (24/30)*30 + (56/70)*70 = 24 + 56 = 80.00
+        StudentScore.objects.create(student=self.sb, assessment=self.ass_b1, score_obtained=Decimal("24.00"))
+        StudentScore.objects.create(student=self.sb, assessment=self.ass_b2, score_obtained=Decimal("56.00"))
+
+        self.rc_s1 = ReportCard.objects.create(student=self.s1, term=self.term_a, is_published=False)
+        self.rc_s2 = ReportCard.objects.create(student=self.s2, term=self.term_a, is_published=False)
+        self.rc_s3 = ReportCard.objects.create(student=self.s3, term=self.term_a, is_published=False)
+        self.rc_sb = ReportCard.objects.create(student=self.sb, term=self.term_b, is_published=False)
+
+    def test_weighted_calculation_custom_weights_repeatability_and_tie_ranking(self):
+        from academics.services import validate_and_calculate_report_card, calculate_class_rankings
+
+        res1 = validate_and_calculate_report_card(self.s1, self.term_a)
+        res2 = validate_and_calculate_report_card(self.s1, self.term_a)
+        self.assertEqual(res1, res2)
+        self.assertEqual(res1['total_score'], '86.25')
+        self.assertEqual(res1['average_score'], '86.25')
+        self.assertEqual(res1['subjects'][0]['final_score'], '86.25')
+
+        # Independent School B custom weights (30 + 70)
+        res_b = validate_and_calculate_report_card(self.sb, self.term_b)
+        self.assertEqual(res_b['total_score'], '80.00')
+
+        # Standard competition ranking: s1 & s2 tie at rank 1, s3 is rank 3
+        ranks = calculate_class_rankings(self.class_a, self.term_a)
+        self.assertEqual(ranks[self.s1.id]['position'], 1)
+        self.assertEqual(ranks[self.s2.id]['position'], 1)
+        self.assertEqual(ranks[self.s3.id]['position'], 3)
+
+    def test_decimal_precision_and_round_half_up(self):
+        from decimal import Decimal
+        from academics.models import AssessmentType, Assessment, StudentScore
+        from academics.services import validate_and_calculate_report_card
+
+        # Replace School A weights with 33.33 + 33.33 + 33.34 = 100.00 and max_score=3
+        Assessment.objects.filter(school_class=self.class_a).delete()
+        AssessmentType.objects.filter(school=self.school_a).delete()
+        at1 = AssessmentType.objects.create(school=self.school_a, name="Part 1", max_score=3, weight=Decimal("33.33"))
+        at2 = AssessmentType.objects.create(school=self.school_a, name="Part 2", max_score=3, weight=Decimal("33.33"))
+        at3 = AssessmentType.objects.create(school=self.school_a, name="Part 3", max_score=3, weight=Decimal("33.34"))
+        a1 = Assessment.objects.create(name="P1", assessment_type=at1, school_class=self.class_a, subject=self.subj_a, term=self.term_a)
+        a2 = Assessment.objects.create(name="P2", assessment_type=at2, school_class=self.class_a, subject=self.subj_a, term=self.term_a)
+        a3 = Assessment.objects.create(name="P3", assessment_type=at3, school_class=self.class_a, subject=self.subj_a, term=self.term_a)
+
+        # (1/3)*33.33 + (1/3)*33.33 + (1/3)*33.34 = 11.11 + 11.11 + 11.113333... = 33.333333... -> 33.33
+        StudentScore.objects.create(student=self.s1, assessment=a1, score_obtained=Decimal("1.00"))
+        StudentScore.objects.create(student=self.s1, assessment=a2, score_obtained=Decimal("1.00"))
+        StudentScore.objects.create(student=self.s1, assessment=a3, score_obtained=Decimal("1.00"))
+        res = validate_and_calculate_report_card(self.s1, self.term_a)
+        self.assertEqual(res['total_score'], '33.33')
+
+        # Exact half-up check: (2/3)*33.33 + (2/3)*33.33 + (2/3)*33.34 = 66.66666... -> 66.67
+        StudentScore.objects.filter(student=self.s1).update(score_obtained=Decimal("2.00"))
+        res_up = validate_and_calculate_report_card(self.s1, self.term_a)
+        self.assertEqual(res_up['total_score'], '66.67')
+
+    def test_weights_below_or_above_100_block_publication_and_exact_100_permits(self):
+        from decimal import Decimal
+        from academics.models import AssessmentType
+
+        self.client.force_authenticate(user=self.admin_a)
+        detail_url = reverse('reportcard-detail', kwargs={'pk': self.rc_s1.id})
+
+        # Below 100%: change Project weight from 50 -> 40 (total 90%)
+        AssessmentType.objects.filter(pk=self.at_a3.pk).update(weight=Decimal("40.00"))
+        res_low = self.client.patch(detail_url, {'is_published': True}, format='json')
+        self.assertEqual(res_low.status_code, status.HTTP_400_BAD_REQUEST)
+        self.rc_s1.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+
+        # Above 100%: change Project weight to 60 (total 110%)
+        AssessmentType.objects.filter(pk=self.at_a3.pk).update(weight=Decimal("60.00"))
+        res_high = self.client.patch(detail_url, {'is_published': True}, format='json')
+        self.assertEqual(res_high.status_code, status.HTTP_400_BAD_REQUEST)
+        self.rc_s1.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+
+        # Exactly 100%: restore Project weight to 50 -> publication succeeds
+        AssessmentType.objects.filter(pk=self.at_a3.pk).update(weight=Decimal("50.00"))
+        res_ok = self.client.patch(detail_url, {'is_published': True, 'admin_remarks': 'Verified'}, format='json')
+        self.assertEqual(res_ok.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_ok.data['calculated_results']['total_score'], '86.25')
+        self.assertEqual(res_ok.data['class_position'], 1)
+        self.rc_s1.refresh_from_db()
+        self.assertTrue(self.rc_s1.is_published)
+
+        # Published report card remains immutable and authorized reopen still works
+        self.assertEqual(
+            self.client.patch(detail_url, {'admin_remarks': 'Silent edit'}, format='json').status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        reopen_url = reverse('reportcard-reopen', kwargs={'pk': self.rc_s1.id})
+        self.assertEqual(
+            self.client.post(reopen_url, {'reason': 'Post-pub audit check'}, format='json').status_code,
+            status.HTTP_200_OK,
+        )
+        self.rc_s1.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+
+    def test_missing_scores_invalid_bounds_and_atomic_bulk_publication(self):
+        from decimal import Decimal
+        from academics.models import StudentScore
+
+        self.client.force_authenticate(user=self.admin_a)
+
+        # Remove one required score from s2 -> s2 missing score blocks single AND bulk publication
+        StudentScore.objects.filter(student=self.s2, assessment=self.ass_a3).delete()
+        res_missing = self.client.patch(
+            reverse('reportcard-detail', kwargs={'pk': self.rc_s2.id}),
+            {'is_published': True},
+            format='json',
+        )
+        self.assertEqual(res_missing.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('missing_scores', res_missing.data)
+
+        # Bulk publish with s1 (valid) + s2 (missing score) -> atomic rollback, ZERO published
+        res_bulk = self.client.post(reverse('reportcard-bulk-comment-and-publish'), {
+            'term': str(self.term_a.id),
+            'records': [
+                {'student_id': str(self.s1.id), 'admin_remarks': 'Good', 'is_published': True},
+                {'student_id': str(self.s2.id), 'admin_remarks': 'Incomplete', 'is_published': True},
+            ],
+        }, format='json')
+        self.assertEqual(res_bulk.status_code, status.HTTP_400_BAD_REQUEST)
+        self.rc_s1.refresh_from_db()
+        self.rc_s2.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+        self.assertFalse(self.rc_s2.is_published)
+
+        # Out-of-bounds score injected at DB level blocks publication
+        StudentScore.objects.filter(pk=self.sc_s1_1.pk).update(score_obtained=Decimal("99.00"))
+        res_oob = self.client.patch(
+            reverse('reportcard-detail', kwargs={'pk': self.rc_s1.id}),
+            {'is_published': True},
+            format='json',
+        )
+        self.assertEqual(res_oob.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('invalid_scores', res_oob.data)
+        self.rc_s1.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+
+    def test_unauthorized_and_cross_tenant_publication_blocked(self):
+        detail_a = reverse('reportcard-detail', kwargs={'pk': self.rc_s1.id})
+        bulk_url = reverse('reportcard-bulk-comment-and-publish')
+
+        # Class Teacher and Bursar (without reports.publish) cannot publish
+        for actor in (self.teacher_a, self.bursar_a):
+            self.client.force_authenticate(user=actor)
+            res_single = self.client.patch(detail_a, {'is_published': True}, format='json')
+            self.assertIn(res_single.status_code, (status.HTTP_400_BAD_REQUEST, status.HTTP_403_FORBIDDEN))
+            res_bulk = self.client.post(bulk_url, {
+                'term': str(self.term_a.id),
+                'records': [{'student_id': str(self.s1.id), 'is_published': True}],
+            }, format='json')
+            self.assertEqual(res_bulk.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Cross-tenant Admin B cannot publish School A's report card
+        self.client.force_authenticate(user=self.admin_b)
+        self.assertEqual(
+            self.client.patch(detail_a, {'is_published': True}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(bulk_url, {
+                'term': str(self.term_a.id),
+                'records': [{'student_id': str(self.s1.id), 'is_published': True}],
+            }, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.rc_s1.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+
+    def test_concurrent_publication_and_score_update_preserves_integrity(self):
+        from unittest.mock import patch
+        from academics.models import StudentScore
+        from academics.views import ReportCardViewSet
+
+        # Simulate a score being deleted right before publication acquires student lock -> publication blocks
+        orig_lock = ReportCardViewSet._lock_students
+
+        def _delete_score_before_publish_lock(view_self, student_ids):
+            StudentScore.objects.filter(pk=self.sc_s1_3.pk).delete()
+            return orig_lock(view_self, student_ids)
+
+        self.client.force_authenticate(user=self.admin_a)
+        with patch.object(ReportCardViewSet, '_lock_students', _delete_score_before_publish_lock):
+            res = self.client.patch(
+                reverse('reportcard-detail', kwargs={'pk': self.rc_s1.id}),
+                {'is_published': True},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.rc_s1.refresh_from_db()
+        self.assertFalse(self.rc_s1.is_published)
+
+
+class ConfigurableGradingScaleTests(APITestCase):
+    """M2-ACD-004: Per-school configurable grading scales, band validation, RBAC & tenant isolation."""
+
+    def setUp(self):
+        from datetime import date
+        from decimal import Decimal
+        from academics.models import ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore
+        from accounts.models import StudentProfile
+        from tenants.models import School, SchoolBranding, SchoolSettings, SchoolRole, seed_default_roles_for_school
+
+        self.school_a = School.objects.create(name="Alpha Grading", slug="alpha-grd", status="active")
+        self.school_b = School.objects.create(name="Beta Grading", slug="beta-grd", status="active")
+        SchoolBranding.objects.create(school=self.school_a)
+        SchoolBranding.objects.create(school=self.school_b)
+        SchoolSettings.objects.create(school=self.school_a)
+        SchoolSettings.objects.create(school=self.school_b)
+        seed_default_roles_for_school(self.school_a)
+        seed_default_roles_for_school(self.school_b)
+
+        bursar_role = SchoolRole.objects.get(school=self.school_a, slug="bursar")
+        teacher_role = SchoolRole.objects.get(school=self.school_a, slug="class-teacher")
+
+        self.admin_a = User.objects.create_user(
+            email="admin_a@grd.edu", username="admin_a_grd", password="Password123!",
+            first_name="Admin", last_name="A", role="admin", is_staff=True, school=self.school_a,
+        )
+        self.admin_b = User.objects.create_user(
+            email="admin_b@grd.edu", username="admin_b_grd", password="Password123!",
+            first_name="Admin", last_name="B", role="admin", is_staff=True, school=self.school_b,
+        )
+        self.bursar_a = User.objects.create_user(
+            email="bursar_a@grd.edu", username="bursar_a_grd", password="Password123!",
+            first_name="Bursar", last_name="A", role="admin", is_staff=True,
+            school=self.school_a, school_role=bursar_role,
+        )
+        self.teacher_a = User.objects.create_user(
+            email="teacher_a@grd.edu", username="teacher_a_grd", password="Password123!",
+            first_name="Teacher", last_name="A", role="teacher",
+            school=self.school_a, school_role=teacher_role,
+        )
+        self.platform_admin = User.objects.create_superuser(
+            email="plat_grd@skulify.app", username="plat_grd", password="SuperPassword123!",
+            first_name="Plat", last_name="Admin", is_platform_admin=True,
+        )
+
+        # Minimal academic setup for identical 76.00 score in both schools
+        self.year_a = AcademicYear.objects.create(school=self.school_a, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=True)
+        self.term_a = Term.objects.create(academic_year=self.year_a, name="1st Term", start_date=date(2026, 9, 1), end_date=date(2026, 12, 15), is_current=True)
+        self.year_b = AcademicYear.objects.create(school=self.school_b, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=True)
+        self.term_b = Term.objects.create(academic_year=self.year_b, name="1st Term", start_date=date(2026, 9, 1), end_date=date(2026, 12, 15), is_current=True)
+
+        lvl_a = ClassLevel.objects.create(school=self.school_a, name="Primary 4", numeric_level=4)
+        lvl_b = ClassLevel.objects.create(school=self.school_b, name="Primary 4", numeric_level=4)
+        cls_a = SchoolClass.objects.create(school=self.school_a, name="Primary 4A", level=lvl_a, academic_year=self.year_a)
+        cls_b = SchoolClass.objects.create(school=self.school_b, name="Primary 4B", level=lvl_b, academic_year=self.year_b)
+
+        self.sa = User.objects.create_user(email="sa@grd.edu", username="sa_grd", password="Password123!", first_name="A", last_name="Pupil", role="student", school=self.school_a)
+        self.sb = User.objects.create_user(email="sb@grd.edu", username="sb_grd", password="Password123!", first_name="B", last_name="Pupil", role="student", school=self.school_b)
+        StudentProfile.objects.create(user=self.sa, admission_number="GRD-A-1", current_class=cls_a)
+        StudentProfile.objects.create(user=self.sb, admission_number="GRD-B-1", current_class=cls_b)
+
+        subj_a = Subject.objects.create(school=self.school_a, name="History", code="HIS-A", level=lvl_a)
+        subj_b = Subject.objects.create(school=self.school_b, name="History", code="HIS-B", level=lvl_b)
+        at_a = AssessmentType.objects.create(school=self.school_a, name="Exam", max_score=100, weight=Decimal("100.00"))
+        at_b = AssessmentType.objects.create(school=self.school_b, name="Exam", max_score=100, weight=Decimal("100.00"))
+        ass_a = Assessment.objects.create(name="Final", assessment_type=at_a, school_class=cls_a, subject=subj_a, term=self.term_a)
+        ass_b = Assessment.objects.create(name="Final", assessment_type=at_b, school_class=cls_b, subject=subj_b, term=self.term_b)
+        StudentScore.objects.create(student=self.sa, assessment=ass_a, score_obtained=Decimal("76.00"))
+        StudentScore.objects.create(student=self.sb, assessment=ass_b, score_obtained=Decimal("76.00"))
+
+        self.custom_scale_a = [
+            {'grade': 'A+', 'min_score': 90, 'max_score': 100, 'remark': 'Distinction', 'color': '#15803d'},
+            {'grade': 'A', 'min_score': 80, 'max_score': 89, 'remark': 'Very Good', 'color': '#16a34a'},
+            {'grade': 'B', 'min_score': 70, 'max_score': 79, 'remark': 'Good', 'color': '#2563eb'},
+            {'grade': 'C', 'min_score': 60, 'max_score': 69, 'remark': 'Satisfactory', 'color': '#7c3aed'},
+            {'grade': 'F', 'min_score': 0, 'max_score': 59, 'remark': 'Needs Improvement', 'color': '#dc2626'},
+        ]
+
+    def test_schools_configure_independent_grading_scales_and_affect_report_grades(self):
+        from academics.services import validate_and_calculate_report_card
+        from academics.views import calculate_grade_backend
+
+        url = reverse('grading_scale')
+        self.client.force_authenticate(user=self.admin_a)
+
+        # Admin A configures custom scale; spoofing School B header must STILL only update School A
+        res_put = self.client.put(url, {'scale': self.custom_scale_a}, format='json', HTTP_X_SCHOOL_SLUG='beta-grd')
+        self.assertEqual(res_put.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_put.data['school_id'], str(self.school_a.id))
+        self.assertEqual(res_put.data['scale'][0]['grade'], 'A+')
+
+        # School A sees custom scale; School B still has default scale
+        res_get_a = self.client.get(url, HTTP_X_SCHOOL_SLUG='beta-grd')
+        self.assertEqual(res_get_a.data['scale'][0]['grade'], 'A+')
+
+        self.client.force_authenticate(user=self.admin_b)
+        res_get_b = self.client.get(url)
+        self.assertEqual(res_get_b.data['scale'][0]['grade'], 'A')
+        self.assertEqual(res_get_b.data['scale'][0]['min_score'], 75)
+
+        # Identical score 76.00 -> 'B' in School A (70-79), 'A' in School B (75-100)
+        self.school_a.refresh_from_db()
+        self.school_b.refresh_from_db()
+        self.assertEqual(calculate_grade_backend(76, school=self.school_a)['grade'], 'B')
+        self.assertEqual(calculate_grade_backend(76, school=self.school_b)['grade'], 'A')
+
+        calc_a = validate_and_calculate_report_card(self.sa, self.term_a)
+        calc_b = validate_and_calculate_report_card(self.sb, self.term_b)
+        self.assertEqual(calc_a['overall_grade'], 'B')
+        self.assertEqual(calc_a['subjects'][0]['grade'], 'B')
+        self.assertEqual(calc_b['overall_grade'], 'A')
+        self.assertEqual(calc_b['subjects'][0]['grade'], 'A')
+
+        # Clearing to [] reverts cleanly to default scale
+        self.client.force_authenticate(user=self.admin_a)
+        res_reset = self.client.patch(url, {'scale': []}, format='json')
+        self.assertEqual(res_reset.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_reset.data['scale'][0]['grade'], 'A')
+        self.assertEqual(res_reset.data['scale'][0]['min_score'], 75)
+
+    def test_invalid_grading_scale_bands_rejected_on_tenant_and_platform_endpoints(self):
+        url = reverse('grading_scale')
+        self.client.force_authenticate(user=self.admin_a)
+
+        invalid_scales = [
+            # Overlapping bands
+            [
+                {'grade': 'A', 'min_score': 70, 'max_score': 100},
+                {'grade': 'B', 'min_score': 0, 'max_score': 75},
+            ],
+            # Gap > 1
+            [
+                {'grade': 'A', 'min_score': 80, 'max_score': 100},
+                {'grade': 'F', 'min_score': 0, 'max_score': 50},
+            ],
+            # Does not start at 0
+            [
+                {'grade': 'A', 'min_score': 50, 'max_score': 100},
+                {'grade': 'F', 'min_score': 10, 'max_score': 49},
+            ],
+            # Does not reach 100
+            [
+                {'grade': 'A', 'min_score': 50, 'max_score': 95},
+                {'grade': 'F', 'min_score': 0, 'max_score': 49},
+            ],
+            # Duplicate grade label (case-insensitive)
+            [
+                {'grade': 'A', 'min_score': 50, 'max_score': 100},
+                {'grade': 'a', 'min_score': 0, 'max_score': 49},
+            ],
+            # min > max
+            [
+                {'grade': 'A', 'min_score': 90, 'max_score': 80},
+                {'grade': 'F', 'min_score': 0, 'max_score': 79},
+            ],
+        ]
+
+        for bad in invalid_scales:
+            res = self.client.put(url, {'scale': bad}, format='json')
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Platform settings endpoint also enforces the same validation
+        self.client.force_authenticate(user=self.platform_admin)
+        plat_res = self.client.patch(
+            f'/api/platform/schools/{self.school_a.id}/settings/',
+            {'grading_scale': invalid_scales[0]},
+            format='json',
+        )
+        self.assertEqual(plat_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_grading_scale_update_requires_auth_and_settings_manage_permission(self):
+        url = reverse('grading_scale')
+
+        # Unauthenticated -> 401
+        self.assertEqual(
+            self.client.put(url, {'scale': self.custom_scale_a}, format='json').status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+        # Teacher & Bursar (no settings.manage) -> 403
+        for actor in (self.teacher_a, self.bursar_a):
+            self.client.force_authenticate(user=actor)
+            res = self.client.put(url, {'scale': self.custom_scale_a}, format='json')
+            self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class StudentClassHistoryTests(APITestCase):
+    """M2-ACD-005: StudentClassHistory preserves historical report cards, rankings & score context across rollover."""
+
+    def setUp(self):
+        from datetime import date
+        from decimal import Decimal
+        from academics.models import ClassLevel, SchoolClass, Subject, AssessmentType, Assessment, StudentScore
+        from accounts.models import StudentProfile
+        from tenants.models import School, SchoolBranding, seed_default_roles_for_school
+
+        self.school_a = School.objects.create(name="Alpha History", slug="alpha-hist", status="active")
+        self.school_b = School.objects.create(name="Beta History", slug="beta-hist", status="active")
+        SchoolBranding.objects.create(school=self.school_a)
+        SchoolBranding.objects.create(school=self.school_b)
+        seed_default_roles_for_school(self.school_a)
+        seed_default_roles_for_school(self.school_b)
+
+        self.admin_a = User.objects.create_user(
+            email="admin_a@hist.edu", username="admin_a_hist", password="Password123!",
+            first_name="Admin", last_name="A", role="admin", is_staff=True, school=self.school_a,
+        )
+        self.admin_b = User.objects.create_user(
+            email="admin_b@hist.edu", username="admin_b_hist", password="Password123!",
+            first_name="Admin", last_name="B", role="admin", is_staff=True, school=self.school_b,
+        )
+        self.teacher_a = User.objects.create_user(
+            email="teacher_a@hist.edu", username="teacher_a_hist", password="Password123!",
+            first_name="Teacher", last_name="A", role="teacher", school=self.school_a,
+        )
+        self.parent_a = User.objects.create_user(
+            email="parent_a@hist.edu", username="parent_a_hist", password="Password123!",
+            first_name="Parent", last_name="A", role="parent", school=self.school_a,
+        )
+
+        self.year_2025 = AcademicYear.objects.create(
+            school=self.school_a, name="2025/2026", start_date=date(2025, 9, 1), end_date=date(2026, 7, 31), is_current=True
+        )
+        self.term_2025 = Term.objects.create(
+            academic_year=self.year_2025, name="3rd Term", start_date=date(2026, 4, 1), end_date=date(2026, 7, 20), is_current=True
+        )
+        self.year_2026 = AcademicYear.objects.create(
+            school=self.school_a, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=False
+        )
+
+        self.lvl_1 = ClassLevel.objects.create(school=self.school_a, name="Primary 1", numeric_level=1)
+        self.lvl_2 = ClassLevel.objects.create(school=self.school_a, name="Primary 2", numeric_level=2)
+        self.lvl_6 = ClassLevel.objects.create(school=self.school_a, name="Primary 6", numeric_level=6)
+
+        self.cls_p1 = SchoolClass.objects.create(
+            school=self.school_a, name="Primary 1A", level=self.lvl_1, teacher=self.teacher_a, academic_year=self.year_2025
+        )
+        self.cls_p6 = SchoolClass.objects.create(
+            school=self.school_a, name="Primary 6A", level=self.lvl_6, academic_year=self.year_2025
+        )
+
+        self.s1 = User.objects.create_user(
+            email="s1@hist.edu", username="s1_hist", password="Password123!",
+            first_name="Ada", last_name="One", role="student", school=self.school_a,
+        )
+        self.s2 = User.objects.create_user(
+            email="s2@hist.edu", username="s2_hist", password="Password123!",
+            first_name="Bola", last_name="Two", role="student", school=self.school_a,
+        )
+        self.s6 = User.objects.create_user(
+            email="s6@hist.edu", username="s6_hist", password="Password123!",
+            first_name="Grad", last_name="Six", role="student", school=self.school_a,
+        )
+        self.sp1 = StudentProfile.objects.create(user=self.s1, admission_number="HIST-1", current_class=self.cls_p1, parent=self.parent_a)
+        self.sp2 = StudentProfile.objects.create(user=self.s2, admission_number="HIST-2", current_class=self.cls_p1)
+        self.sp6 = StudentProfile.objects.create(user=self.s6, admission_number="HIST-6", current_class=self.cls_p6)
+
+        subj_p1 = Subject.objects.create(school=self.school_a, name="Maths", code="MTH-H1", level=self.lvl_1)
+        subj_p6 = Subject.objects.create(school=self.school_a, name="Maths", code="MTH-H6", level=self.lvl_6)
+        at = AssessmentType.objects.create(school=self.school_a, name="Final", max_score=100, weight=Decimal("100.00"))
+        self.ass_p1 = Assessment.objects.create(name="P1 Final", assessment_type=at, school_class=self.cls_p1, subject=subj_p1, term=self.term_2025)
+        self.ass_p6 = Assessment.objects.create(name="P6 Final", assessment_type=at, school_class=self.cls_p6, subject=subj_p6, term=self.term_2025)
+
+        self.sc1 = StudentScore.objects.create(student=self.s1, assessment=self.ass_p1, score_obtained=Decimal("90.00"))
+        self.sc2 = StudentScore.objects.create(student=self.s2, assessment=self.ass_p1, score_obtained=Decimal("70.00"))
+        self.sc6 = StudentScore.objects.create(student=self.s6, assessment=self.ass_p6, score_obtained=Decimal("85.00"))
+
+        self.rc1 = ReportCard.objects.create(student=self.s1, term=self.term_2025, is_published=True)
+        self.rc2 = ReportCard.objects.create(student=self.s2, term=self.term_2025, is_published=True)
+        self.rc6 = ReportCard.objects.create(student=self.s6, term=self.term_2025, is_published=True)
+
+    def test_rollover_preserves_historical_report_cards_rankings_and_reopen_edits(self):
+        from academics.models import StudentClassHistory
+
+        self.client.force_authenticate(user=self.admin_a)
+        res = self.client.post(f'/api/academics/years/{self.year_2026.id}/rollover/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        # Pupils moved: s1 & s2 promoted to Primary 2A (2026/2027), s6 graduated (current_class=None)
+        self.sp1.refresh_from_db()
+        self.sp6.refresh_from_db()
+        self.assertEqual(self.sp1.current_class.academic_year_id, self.year_2026.id)
+        self.assertIsNone(self.sp6.current_class)
+        self.assertEqual(self.sp6.status, 'graduated')
+
+        # StudentClassHistory captured both prior (promoted/graduated) and new (enrolled) records
+        self.assertTrue(StudentClassHistory.objects.filter(student=self.s1, academic_year=self.year_2025, school_class=self.cls_p1, status='promoted').exists())
+        self.assertTrue(StudentClassHistory.objects.filter(student=self.s1, academic_year=self.year_2026, status='enrolled').exists())
+        self.assertTrue(StudentClassHistory.objects.filter(student=self.s6, academic_year=self.year_2025, school_class=self.cls_p6, status='graduated').exists())
+
+        # Historical report cards STILL show original class_name, class_size, class_position, and calculated_results
+        rc1_data = self.client.get(reverse('reportcard-detail', kwargs={'pk': self.rc1.id})).data
+        self.assertEqual(rc1_data['class_name'], 'Primary 1A')
+        self.assertEqual(rc1_data['class_size'], 2)
+        self.assertEqual(rc1_data['class_position'], 1)
+        self.assertEqual(rc1_data['calculated_results']['total_score'], '90.00')
+
+        rc2_data = self.client.get(reverse('reportcard-detail', kwargs={'pk': self.rc2.id})).data
+        self.assertEqual(rc2_data['class_size'], 2)
+        self.assertEqual(rc2_data['class_position'], 2)
+
+        # Graduated pupil (current_class=None) STILL preserves historical report card
+        rc6_data = self.client.get(reverse('reportcard-detail', kwargs={'pk': self.rc6.id})).data
+        self.assertEqual(rc6_data['class_name'], 'Primary 6A')
+        self.assertEqual(rc6_data['class_size'], 1)
+        self.assertEqual(rc6_data['class_position'], 1)
+        self.assertEqual(rc6_data['calculated_results']['total_score'], '85.00')
+
+        # Reopening prior-term report card after rollover allows audited score correction & republication
+        self.assertEqual(
+            self.client.post(reverse('reportcard-reopen', kwargs={'pk': self.rc2.id}), {'reason': 'Audit correction'}, format='json').status_code,
+            status.HTTP_200_OK,
+        )
+        res_edit = self.client.patch(
+            reverse('studentscore-detail', kwargs={'pk': self.sc2.id}),
+            {'score_obtained': '95.00'},
+            format='json',
+        )
+        self.assertEqual(res_edit.status_code, status.HTTP_200_OK)
+        res_repub = self.client.patch(
+            reverse('reportcard-detail', kwargs={'pk': self.rc2.id}),
+            {'is_published': True},
+            format='json',
+        )
+        self.assertEqual(res_repub.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_repub.data['class_position'], 1)
+
+    def test_class_history_endpoint_enforces_tenant_and_role_isolation(self):
+        from academics.services import record_student_class_history
+        record_student_class_history(self.s1, self.cls_p1, status='enrolled')
+        record_student_class_history(self.s2, self.cls_p1, status='enrolled')
+        record_student_class_history(self.s6, self.cls_p6, status='enrolled')
+
+        url = reverse('class-history-list')
+
+        # Admin A sees all 3 in School A; Admin B sees 0
+        self.client.force_authenticate(user=self.admin_a)
+        res_a = self.client.get(url).data
+        self.assertEqual(len(res_a.get('results', res_a)), 3)
+
+        # Read-only endpoint rejects writes
+        self.assertEqual(self.client.post(url, {}, format='json').status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+        self.client.force_authenticate(user=self.admin_b)
+        res_b = self.client.get(url).data
+        self.assertEqual(len(res_b.get('results', res_b)), 0)
+
+        # Parent sees only own child (s1)
+        self.client.force_authenticate(user=self.parent_a)
+        res_p = self.client.get(url).data
+        items_p = res_p.get('results', res_p)
+        self.assertEqual(len(items_p), 1)
+        self.assertEqual(str(items_p[0]['student']), str(self.s1.id))
+
+        # Student sees only own history
+        self.client.force_authenticate(user=self.s2)
+        res_s = self.client.get(url).data
+        items_s = res_s.get('results', res_s)
+        self.assertEqual(len(items_s), 1)
+        self.assertEqual(str(items_s[0]['student']), str(self.s2.id))
+
+    def test_backfill_migration_populates_student_class_history(self):
+        from importlib import import_module
+        from django.apps import apps as django_apps
+        from academics.models import StudentClassHistory
+
+        StudentClassHistory.objects.all().delete()
+        mig = import_module('academics.migrations.0015_studentclasshistory')
+        mig.backfill_student_class_history(django_apps, None)
+        self.assertEqual(StudentClassHistory.objects.filter(school=self.school_a).count(), 3)
+
+
+class LessonMaterialGuardTests(APITestCase):
+    """M2-ACD-006: LessonMaterial class-ownership, approved-delete lock, RBAC & tenant isolation."""
+
+    def setUp(self):
+        from datetime import date
+        from academics.models import ClassLevel, SchoolClass, Subject, LessonMaterial
+        from tenants.models import School, SchoolBranding, SchoolRole, seed_default_roles_for_school
+
+        self.school_a = School.objects.create(name="Alpha Materials", slug="alpha-mat", status="active")
+        self.school_b = School.objects.create(name="Beta Materials", slug="beta-mat", status="active")
+        SchoolBranding.objects.create(school=self.school_a)
+        SchoolBranding.objects.create(school=self.school_b)
+        seed_default_roles_for_school(self.school_a)
+        seed_default_roles_for_school(self.school_b)
+
+        teacher_role = SchoolRole.objects.get(school=self.school_a, slug="class-teacher")
+
+        self.admin_a = User.objects.create_user(
+            email="admin_a@mat.edu", username="admin_a_mat", password="Password123!",
+            first_name="Admin", last_name="A", role="admin", is_staff=True, school=self.school_a,
+        )
+        self.admin_b = User.objects.create_user(
+            email="admin_b@mat.edu", username="admin_b_mat", password="Password123!",
+            first_name="Admin", last_name="B", role="admin", is_staff=True, school=self.school_b,
+        )
+        self.teacher_a1 = User.objects.create_user(
+            email="t1@mat.edu", username="t1_mat", password="Password123!",
+            first_name="Teach", last_name="One", role="teacher",
+            school=self.school_a, school_role=teacher_role,
+        )
+        self.teacher_a2 = User.objects.create_user(
+            email="t2@mat.edu", username="t2_mat", password="Password123!",
+            first_name="Teach", last_name="Two", role="teacher",
+            school=self.school_a, school_role=teacher_role,
+        )
+
+        self.year_a = AcademicYear.objects.create(school=self.school_a, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=True)
+        self.term_a = Term.objects.create(academic_year=self.year_a, name="1st Term", start_date=date(2026, 9, 1), end_date=date(2026, 12, 15), is_current=True)
+        self.year_b = AcademicYear.objects.create(school=self.school_b, name="2026/2027", start_date=date(2026, 9, 1), end_date=date(2027, 7, 31), is_current=True)
+
+        lvl_a = ClassLevel.objects.create(school=self.school_a, name="Primary 1", numeric_level=1)
+        lvl_b = ClassLevel.objects.create(school=self.school_b, name="Primary 1", numeric_level=1)
+        self.cls_a1 = SchoolClass.objects.create(school=self.school_a, name="Primary 1A", level=lvl_a, teacher=self.teacher_a1, academic_year=self.year_a)
+        self.cls_a2 = SchoolClass.objects.create(school=self.school_a, name="Primary 1B", level=lvl_a, teacher=self.teacher_a2, academic_year=self.year_a)
+        self.cls_b1 = SchoolClass.objects.create(school=self.school_b, name="Primary 1X", level=lvl_b, academic_year=self.year_b)
+
+        self.subj_a = Subject.objects.create(school=self.school_a, name="Science", code="SCI-M1", level=lvl_a)
+        self.subj_b = Subject.objects.create(school=self.school_b, name="Science", code="SCI-M2", level=lvl_b)
+
+        self.approved_mat = LessonMaterial.objects.create(
+            teacher=self.teacher_a1, school_class=self.cls_a1, subject=self.subj_a, term=self.term_a,
+            week="Week 1", topic="Photosynthesis", objectives="Learn photosynthesis", status="approved",
+        )
+        self.draft_mat = LessonMaterial.objects.create(
+            teacher=self.teacher_a1, school_class=self.cls_a1, subject=self.subj_a, term=self.term_a,
+            week="Week 2", topic="Respiration", objectives="Learn respiration", status="draft",
+        )
+
+    def test_teacher_cannot_delete_approved_or_upload_to_other_class_or_school(self):
+        from academics.models import LessonMaterial
+
+        list_url = reverse('lessonmaterial-list')
+        self.client.force_authenticate(user=self.teacher_a1)
+
+        # Cannot upload to another teacher's class in same school
+        res_other_cls = self.client.post(list_url, {
+            'school_class': str(self.cls_a2.id), 'subject': str(self.subj_a.id),
+            'week': 'Week 3', 'topic': 'Unauthorized', 'objectives': 'Test',
+        }, format='json')
+        self.assertEqual(res_other_cls.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Cannot upload to another school's class
+        res_other_school = self.client.post(list_url, {
+            'school_class': str(self.cls_b1.id), 'subject': str(self.subj_a.id),
+            'week': 'Week 3', 'topic': 'Cross tenant', 'objectives': 'Test',
+        }, format='json')
+        self.assertEqual(res_other_school.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Can upload to own assigned class
+        res_ok = self.client.post(list_url, {
+            'school_class': str(self.cls_a1.id), 'subject': str(self.subj_a.id),
+            'week': 'Week 3', 'topic': 'Own class', 'objectives': 'Test',
+        }, format='json')
+        self.assertEqual(res_ok.status_code, status.HTTP_201_CREATED)
+
+        # Cannot delete approved material
+        res_del_approved = self.client.delete(reverse('lessonmaterial-detail', kwargs={'pk': self.approved_mat.id}))
+        self.assertEqual(res_del_approved.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(LessonMaterial.objects.filter(pk=self.approved_mat.pk).exists())
+
+        # Can delete own draft material
+        res_del_draft = self.client.delete(reverse('lessonmaterial-detail', kwargs={'pk': self.draft_mat.id}))
+        self.assertEqual(res_del_draft.status_code, status.HTTP_204_NO_CONTENT)
+
+        # Cross-tenant Admin B cannot see or delete School A's material
+        self.client.force_authenticate(user=self.admin_b)
+        self.assertEqual(
+            self.client.delete(reverse('lessonmaterial-detail', kwargs={'pk': self.approved_mat.id})).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+
+
+
 
 
 

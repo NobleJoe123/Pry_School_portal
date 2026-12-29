@@ -4,6 +4,7 @@ from .models import (
     AcademicYear, Term, ClassLevel, SchoolClass, Subject,
     AssessmentType, Assessment, StudentScore, ReportCard,
     SchoolEvent, LessonMaterial, BehaviorNote, ExamHall, ClassHistoryAccess,
+    StudentClassHistory,
 )
 from accounts.serializers import UserSerializer
 
@@ -291,10 +292,10 @@ class StudentScoreSerializer(serializers.ModelSerializer):
             if expected_school_id is not None and getattr(student, 'school_id', None) != expected_school_id:
                 raise serializers.ValidationError({'student': 'Student does not belong to this school.'})
 
-        # 2. Student must belong to the assessment's class
+        # 2. Student must belong to the assessment's class (current or historical for that year)
         if student and assessment:
-            profile = getattr(student, 'student_profile', None)
-            if not profile or profile.current_class_id != assessment.school_class_id:
+            from academics.services import student_belongs_to_class
+            if not student_belongs_to_class(student, assessment.school_class):
                 raise serializers.ValidationError({
                     'student': 'Student is not enrolled in the class for this assessment.'
                 })
@@ -329,46 +330,42 @@ class ReportCardSerializer(serializers.ModelSerializer):
     student_admission = serializers.ReadOnlyField(source='student.student_profile.admission_number')
     term_name = serializers.ReadOnlyField(source='term.name')
     academic_year_name = serializers.ReadOnlyField(source='term.academic_year.name')
+    class_name = serializers.SerializerMethodField()
     class_size = serializers.SerializerMethodField()
     class_position = serializers.SerializerMethodField()
+    calculated_results = serializers.SerializerMethodField()
 
     class Meta:
         model = ReportCard
         fields = '__all__'
 
+    def get_class_name(self, obj):
+        from academics.services import resolve_student_class_for_term
+        cls = resolve_student_class_for_term(obj.student, obj.term)
+        return cls.name if cls else None
+
     def get_class_size(self, obj):
-        profile = getattr(obj.student, 'student_profile', None)
-        if profile and profile.current_class:
-            from accounts.models import StudentProfile
-            return StudentProfile.objects.filter(current_class=profile.current_class, status='active').count()
-            # Return 0 if not assigned or inactive
+        from academics.services import resolve_student_class_for_term, get_class_student_ids_for_term
+        cls = resolve_student_class_for_term(obj.student, obj.term)
+        if cls:
+            return len(get_class_student_ids_for_term(cls, obj.term))
         return 0
 
     def get_class_position(self, obj):
-        profile = getattr(obj.student, 'student_profile', None)
-        if not profile or not profile.current_class:
+        from academics.services import resolve_student_class_for_term, calculate_class_rankings
+        cls = resolve_student_class_for_term(obj.student, obj.term)
+        if not cls:
             return 0
-        term = obj.term
-        from accounts.models import StudentProfile
-        class_students = list(StudentProfile.objects.filter(current_class=profile.current_class, status='active').values_list('user_id', flat=True))
-        from django.db.models import Sum
-        from academics.models import StudentScore
-        student_scores = StudentScore.objects.filter(
-            student_id__in=class_students,
-            assessment__term=term
-        ).values('student_id', 'assessment__subject_id').annotate(
-            subject_total=Sum('score_obtained')
-        )
-        totals = {}
-        for item in student_scores:
-            s_id = item['student_id']
-            totals[s_id] = totals.get(s_id, 0.0) + float(item['subject_total'] or 0.0)
-        sorted_students = sorted(class_students, key=lambda sid: totals.get(sid, 0.0), reverse=True)
+        rankings = calculate_class_rankings(cls, obj.term)
+        entry = rankings.get(obj.student_id)
+        return entry['position'] if entry else 0
+
+    def get_calculated_results(self, obj):
+        from academics.services import validate_and_calculate_report_card
         try:
-            position = sorted_students.index(obj.student.id) + 1
-            return position
-        except ValueError:
-            return 0
+            return validate_and_calculate_report_card(obj.student, obj.term)
+        except serializers.ValidationError:
+            return None
 
     def validate(self, attrs):
         if self.instance and self.instance.is_published:
@@ -377,8 +374,21 @@ class ReportCardSerializer(serializers.ModelSerializer):
             })
 
         request = self.context.get('request')
-        if request and hasattr(request, 'user') and request.user.is_authenticated:
-            user = request.user
+        user = getattr(request, 'user', None) if request else None
+        is_platform = bool(
+            user and user.is_authenticated and (getattr(user, 'is_platform_admin', False) or user.is_superuser)
+        )
+
+        # Tenant check on student & term
+        student = attrs.get('student', getattr(self.instance, 'student', None))
+        term = attrs.get('term', getattr(self.instance, 'term', None))
+        if user and user.is_authenticated and getattr(user, 'school_id', None) and not is_platform:
+            if student and getattr(student, 'school_id', None) != user.school_id:
+                raise serializers.ValidationError({'student': 'Student does not belong to your school.'})
+            if term and term.academic_year and term.academic_year.school_id != user.school_id:
+                raise serializers.ValidationError({'term': 'Term does not belong to your school.'})
+
+        if user and user.is_authenticated:
             can_publish = (
                 user.has_school_permission('reports.publish')
                 if hasattr(user, 'has_school_permission')
@@ -396,6 +406,22 @@ class ReportCardSerializer(serializers.ModelSerializer):
                     if attrs.get('is_published', False) is not False:
                         raise serializers.ValidationError({'is_published': 'Teachers cannot publish report cards.'})
         return attrs
+
+
+class StudentClassHistorySerializer(serializers.ModelSerializer):
+    student_name = serializers.ReadOnlyField(source='student.full_name')
+    admission_number = serializers.ReadOnlyField(source='student.student_profile.admission_number')
+    class_name = serializers.ReadOnlyField(source='school_class.name')
+    academic_year_name = serializers.ReadOnlyField(source='academic_year.name')
+
+    class Meta:
+        model = StudentClassHistory
+        fields = [
+            'id', 'school', 'student', 'student_name', 'admission_number',
+            'school_class', 'class_name', 'academic_year', 'academic_year_name',
+            'status', 'recorded_at', 'updated_at',
+        ]
+        read_only_fields = fields
 
 
 class SchoolEventSerializer(serializers.ModelSerializer):
@@ -448,8 +474,26 @@ class LessonMaterialSerializer(serializers.ModelSerializer):
 
     def get_file_url(self, obj):
         if obj.file:
-            return obj.file.url
+            try:
+                return obj.file.url
+            except Exception:
+                return None
         return None
+
+    def validate_file(self, value):
+        if not value:
+            return value
+        from portal.media import validate_lesson_material_upload
+        request = self.context.get('request')
+        school = None
+        if request:
+            user = getattr(request, 'user', None)
+            if user and getattr(user, 'is_authenticated', False) and getattr(user, 'school', None):
+                school = user.school
+            else:
+                school = getattr(request, 'tenant', None)
+        slug = getattr(school, 'slug', None)
+        return validate_lesson_material_upload(value, field_name='file', school_slug=slug)
 
     def get_file_size(self, obj):
         if obj.file:

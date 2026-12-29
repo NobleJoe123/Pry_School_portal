@@ -104,6 +104,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         AccessToken.set(data.access_token);
         localStorage.setItem('skulify_has_session', '1');
+        const userSchoolSlug = data.user?.school_slug || data.user?.school?.slug;
+        if (userSchoolSlug) {
+            localStorage.setItem('skulify_school_slug', userSchoolSlug);
+            window.dispatchEvent(new CustomEvent('skulify:tenant-changed', { detail: { slug: userSchoolSlug } }));
+        }
         setUser(data.user);
 
         // For parent users, check enrollment status

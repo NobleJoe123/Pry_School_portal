@@ -339,6 +339,14 @@ class CreateStudentSerializer(serializers.Serializer):
     medical_conditions = serializers.CharField(required=False, allow_blank=True)
     status = serializers.ChoiceField(choices=['active', 'graduated', 'transferred', 'suspended'], default='active', required=False)
     profile_photo = serializers.ImageField(required=False, allow_null=True)
+
+    def validate_profile_photo(self, value):
+        if not value:
+            return value
+        from portal.media import validate_image_upload
+        request = self.context.get('request')
+        school = getattr(getattr(request, 'user', None), 'school', None) or getattr(request, 'tenant', None) if request else None
+        return validate_image_upload(value, field_name='profile_photo', school_slug=getattr(school, 'slug', None))
     
     def validate_email(self, value):
         if User.objects.filter(email=value.lower()).exists():
@@ -432,7 +440,10 @@ class CreateStudentSerializer(serializers.Serializer):
             parent=parent,
             **profile_fields
         )
-        
+        if school_class:
+            from academics.services import record_student_class_history
+            record_student_class_history(user, school_class, status='enrolled')
+
         return user
 
 
@@ -501,6 +512,9 @@ class UpdateStudentSerializer(serializers.Serializer):
                 profile.parent = None
                 
         profile.save()
+        if profile.current_class:
+            from academics.services import record_student_class_history
+            record_student_class_history(instance, profile.current_class, status='enrolled')
         return instance
 
 
@@ -569,6 +583,14 @@ class CreateTeacherSerializer(serializers.Serializer):
     profile_photo = serializers.ImageField(required=False, allow_null=True)
     
     staff_id = serializers.CharField(max_length=20)
+
+    def validate_profile_photo(self, value):
+        if not value:
+            return value
+        from portal.media import validate_image_upload
+        request = self.context.get('request')
+        school = getattr(getattr(request, 'user', None), 'school', None) or getattr(request, 'tenant', None) if request else None
+        return validate_image_upload(value, field_name='profile_photo', school_slug=getattr(school, 'slug', None))
     employment_status = serializers.ChoiceField(
         choices=['full_time', 'part_time', 'contract'],
         default='full_time'

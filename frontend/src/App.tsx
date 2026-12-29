@@ -89,19 +89,37 @@ export default function App() {
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
 
-              {/* Admin Only Routes */}
+              {/* Admin Routes with Granular RBAC Permission Guards */}
               <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-                <Route path="/students" element={<Students />} />
-                <Route path="/teachers" element={<Teachers />} />
-                <Route path="/parents" element={<Parents />} />
-                <Route path="/classes" element={<ClassesPage />} />
-                <Route path="/academics" element={<Academics />} />
-                <Route path="/finance" element={<Finance />} />
-                <Route path="/attendance" element={<Attendance />} />
-                <Route path="/reports" element={<Reports />} />
-                <Route path="/admin/materials" element={<AdminMaterials />} />
-                <Route path="/admin/tickets" element={<AdminTickets />} />
-                <Route path="/roles" element={<RolesPage />} />
+                <Route element={<ProtectedRoute requiredPermission={['students.view', 'students.manage']} />}>
+                  <Route path="/students" element={<Students />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission="teachers.manage" />}>
+                  <Route path="/teachers" element={<Teachers />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission="parents.manage" />}>
+                  <Route path="/parents" element={<Parents />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission="academics.manage" />}>
+                  <Route path="/classes" element={<ClassesPage />} />
+                  <Route path="/academics" element={<Academics />} />
+                  <Route path="/admin/materials" element={<AdminMaterials />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission={['finance.view', 'finance.manage', 'finance.confirm_payment', 'payroll.manage']} />}>
+                  <Route path="/finance" element={<Finance />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission={['attendance.mark', 'attendance.reopen']} />}>
+                  <Route path="/attendance" element={<Attendance />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission={['reports.view', 'reports.publish']} />}>
+                  <Route path="/reports" element={<Reports />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission="communications.send" />}>
+                  <Route path="/admin/tickets" element={<AdminTickets />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredPermission="roles.manage" />}>
+                  <Route path="/roles" element={<RolesPage />} />
+                </Route>
               </Route>
 
               {/* Teacher Only Routes */}

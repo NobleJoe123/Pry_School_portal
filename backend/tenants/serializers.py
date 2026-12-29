@@ -88,6 +88,41 @@ class SchoolBrandingSerializer(serializers.ModelSerializer):
                 pass
         return fallback_url or None
 
+    def _validate_branding_image(self, value, field_name):
+        if not value:
+            return value
+        from portal.media import validate_image_upload
+        slug = getattr(getattr(self.instance, 'school', None), 'slug', None)
+        return validate_image_upload(value, field_name=field_name, school_slug=slug)
+
+    def validate_logo(self, value):
+        return self._validate_branding_image(value, 'logo')
+
+    def validate_spinner_logo(self, value):
+        return self._validate_branding_image(value, 'spinner_logo')
+
+    def validate_hero_image(self, value):
+        return self._validate_branding_image(value, 'hero_image')
+
+    def update(self, instance, validated_data):
+        from django.db import transaction
+        from portal.media import schedule_storage_cleanup
+        old_files = {}
+        for fname in ('logo', 'spinner_logo', 'hero_image'):
+            if fname in validated_data:
+                field = getattr(instance, fname, None)
+                if field and field.name:
+                    old_files[fname] = (field.storage, field.name)
+
+        with transaction.atomic():
+            updated = super().update(instance, validated_data)
+            for fname, (storage, old_name) in old_files.items():
+                new_field = getattr(updated, fname, None)
+                new_name = getattr(new_field, 'name', '') or ''
+                if old_name and old_name != new_name:
+                    schedule_storage_cleanup(storage, old_name)
+        return updated
+
     def get_resolved_logo_url(self, obj):
         return self._build_media_url(obj.logo, obj.logo_url)
 
@@ -107,6 +142,10 @@ class SchoolSettingsSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['updated_at']
+
+    def validate_grading_scale(self, value):
+        from academics.services import validate_grading_scale
+        return validate_grading_scale(value)
 
 
 class SchoolSerializer(serializers.ModelSerializer):

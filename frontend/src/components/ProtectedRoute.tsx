@@ -1,9 +1,13 @@
-﻿import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { usePermission } from '../hooks/usePermission';
 
 // Types
 
-interface ProtectedRouteProps { allowedRoles?: string[]; }
+interface ProtectedRouteProps {
+    allowedRoles?: string[];
+    requiredPermission?: string | string[];
+}
 
 //Spinner
 
@@ -22,14 +26,21 @@ function LoadingScreen() {
 
 // Unauthorized Page {403}
 
-function UnauthorizedPage() {
+function UnauthorizedPage({ isAuthenticated }: { isAuthenticated: boolean }) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-background">
             <div className="text-center">
                 <p className="text-6xl font-black text-slate-700 mb-4">403</p>
                 <p className="text-foreground font-semibold text-xl mb-2">Access Denied</p>
-                <p className="text-muted-foreground text-sm mb-6">You do not have permission to access this page.</p>
-                <a href="/login" className="text-amber-400 text-sm hover:text-amber-300 transition-colors"> Back to Login </a>
+                <p className="text-muted-foreground text-sm mb-6">
+                    You do not have permission to access this page.
+                </p>
+                <Link
+                    to={isAuthenticated ? '/dashboard' : '/login'}
+                    className="text-amber-400 text-sm hover:text-amber-300 transition-colors"
+                >
+                    {isAuthenticated ? 'Back to Dashboard' : 'Back to Login'}
+                </Link>
             </div>
         </div>
     );
@@ -37,19 +48,28 @@ function UnauthorizedPage() {
 
 // Protected Route Component
 
-export default function ProtectedRoute({ allowedRoles}: ProtectedRouteProps) {
+export default function ProtectedRoute({ allowedRoles, requiredPermission }: ProtectedRouteProps) {
     const { isAuthenticated, isLoading, user } = useAuth();
+    const { hasPermission, hasAnyPermission } = usePermission();
     const location = useLocation();
 
-    if(isLoading) return <LoadingScreen />;
+    if (isLoading) return <LoadingScreen />;
 
-    if(!isAuthenticated) {
-        return <Navigate to="/login" state={{ from: location}} replace />;
+    if (!isAuthenticated || !user) {
+        return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
-    if (allowedRoles && user && !allowedRoles.includes(user.role)) {
-        return <UnauthorizedPage />;
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+        return <UnauthorizedPage isAuthenticated={true} />;
+    }
 
+    if (requiredPermission) {
+        const permitted = Array.isArray(requiredPermission)
+            ? hasAnyPermission(requiredPermission)
+            : hasPermission(requiredPermission);
+        if (!permitted) {
+            return <UnauthorizedPage isAuthenticated={true} />;
+        }
     }
 
     return <Outlet />;

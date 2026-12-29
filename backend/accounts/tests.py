@@ -236,7 +236,12 @@ class EnrollmentAndOnboardingFlowTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
 
         req = EnrollmentRequest.objects.get(parent_email='chinedu@example.com')
-        self.assertEqual(req.exam_date, timezone.localdate() + timedelta(days=7))
+        expected_exam_date = timezone.localdate() + timedelta(days=7)
+        if expected_exam_date.weekday() == 5:  # Saturday -> Monday
+            expected_exam_date += timedelta(days=2)
+        elif expected_exam_date.weekday() == 6:  # Sunday -> Monday
+            expected_exam_date += timedelta(days=1)
+        self.assertEqual(req.exam_date, expected_exam_date)
         self.assertTrue(req.exam_hall)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('Admission Enrolment Exam', mail.outbox[0].subject)

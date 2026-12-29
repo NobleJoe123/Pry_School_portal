@@ -55,6 +55,8 @@ class AttendanceSubmission(models.Model):
         blank=True,
         related_name='attendance_reopened'
     )
+    reopened_at = models.DateTimeField(null=True, blank=True)
+    reopen_reason = models.TextField(blank=True, default='')
 
     class Meta:
         unique_together = ('school_class', 'date')

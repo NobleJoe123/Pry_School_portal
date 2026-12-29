@@ -13,6 +13,41 @@ def backfill_payroll_school(apps, schema_editor):
             Payroll.objects.filter(pk=payroll.pk).update(school_id=teacher_school_id)
 
 
+def deduplicate_payment_transaction_ids(apps, schema_editor):
+    """
+    Non-destructively disambiguate any pre-existing duplicate non-empty
+    PaymentRecord.transaction_id values before enforcing the unique index.
+    Keeps the earliest confirmed (or earliest recorded) row untouched and
+    appends `-DUP-<8-char-id>` + audit note on duplicate siblings.
+    """
+    from django.db.models import Count
+
+    PaymentRecord = apps.get_model('finance', 'PaymentRecord')
+    dup_refs = (
+        PaymentRecord.objects.exclude(transaction_id__isnull=True)
+        .exclude(transaction_id='')
+        .values('transaction_id')
+        .annotate(cnt=Count('id'))
+        .filter(cnt__gt=1)
+        .values_list('transaction_id', flat=True)
+    )
+    for tx_id in dup_refs:
+        rows = list(
+            PaymentRecord.objects.filter(transaction_id=tx_id).order_by(
+                '-is_confirmed', 'is_rejected', 'date', 'id'
+            )
+        )
+        for dup in rows[1:]:
+            suffix = f"-DUP-{str(dup.id).replace('-', '')[:8].upper()}"
+            new_tx_id = f"{tx_id[:100 - len(suffix)]}{suffix}"
+            note_prefix = (dup.notes + "\n") if dup.notes else ""
+            new_notes = f"{note_prefix}[Migration finance.0007] Deduplicated legacy duplicate transaction_id (original: {tx_id})."
+            PaymentRecord.objects.filter(pk=dup.pk).update(
+                transaction_id=new_tx_id,
+                notes=new_notes,
+            )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -33,6 +68,7 @@ class Migration(migrations.Migration):
             name='payroll',
             field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='audit_logs', to='finance.payroll'),
         ),
+        migrations.RunPython(deduplicate_payment_transaction_ids, migrations.RunPython.noop),
         migrations.AddConstraint(
             model_name='paymentrecord',
             constraint=models.UniqueConstraint(condition=models.Q(('transaction_id__isnull', False), models.Q(('transaction_id', ''), _negated=True)), fields=('transaction_id',), name='uniq_paymentrecord_transaction_id_nonempty'),

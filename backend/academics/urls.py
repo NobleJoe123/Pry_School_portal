@@ -6,7 +6,7 @@ from .views import (
     AssessmentTypeViewSet, AssessmentViewSet, StudentScoreViewSet,
     ReportCardViewSet, SchoolEventViewSet, LessonMaterialViewSet,
     BehaviorNoteViewSet, ExamHallViewSet, ClassHistoryAccessViewSet,
-    grading_scale_view
+    StudentClassHistoryViewSet, grading_scale_view
 )
 
 router = DefaultRouter()
@@ -24,6 +24,7 @@ router.register(r'materials', LessonMaterialViewSet)
 router.register(r'behavior-notes', BehaviorNoteViewSet, basename='behavior-notes')
 router.register(r'exam-halls', ExamHallViewSet, basename='exam-halls')
 router.register(r'history-access', ClassHistoryAccessViewSet, basename='history-access')
+router.register(r'class-history', StudentClassHistoryViewSet, basename='class-history')
 
 urlpatterns = [
     path('grading-scale/', grading_scale_view, name='grading_scale'),

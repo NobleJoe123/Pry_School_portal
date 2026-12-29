@@ -506,3 +506,51 @@ class ClassHistoryAccess(models.Model):
         cls_label = self.school_class.name if self.school_class else 'All Classes (Admin)'
         term_label = self.term.name if self.term else 'All Terms'
         return f"{self.academic_year.name} · {term_label} · {cls_label}"
+
+
+class StudentClassHistory(models.Model):
+    """
+    Immutable-by-year record of which SchoolClass a pupil belonged to in a given AcademicYear.
+    Preserves historical report-card class size, ranking, and score-context after promotion or graduation.
+    """
+    STATUS_CHOICES = [
+        ('enrolled', 'Enrolled'),
+        ('promoted', 'Promoted'),
+        ('graduated', 'Graduated'),
+        ('transferred', 'Transferred'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(
+        'tenants.School',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='student_class_histories',
+    )
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        limit_choices_to={'role': 'student'},
+        related_name='class_history',
+    )
+    school_class = models.ForeignKey(
+        SchoolClass,
+        on_delete=models.CASCADE,
+        related_name='student_history_entries',
+    )
+    academic_year = models.ForeignKey(
+        AcademicYear,
+        on_delete=models.CASCADE,
+        related_name='student_history_entries',
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='enrolled')
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('student', 'academic_year')
+        ordering = ['-academic_year__start_date', '-recorded_at']
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.school_class.name} ({self.academic_year.name})"
